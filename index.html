@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Explore VFDash, a 256 × 50 vacuum fluorescent display powered by a Raspberry Pi Pico W. Browse all 64 screens and the web console.">
+<meta name="theme-color" content="#edefec">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>VFDash — Display gallery</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="gallery.js"></script>
+</head>
+<body>
+<main>
+<header>
+<div><h1><img src="mark.svg" width="44" height="44" alt="">VFDash</h1>
+<p>A vacuum fluorescent display for the Raspberry Pi Pico W.</p></div>
+<div class="spec">GP1287BI <span>256 × 50 px</span></div>
+</header>
+<section aria-label="Animated display preview" class="stage">
+<div class="unit">
+<i></i><i></i><i></i><i></i>
+<div class="glass"><canvas width="256" height="50" id="preview" aria-label="Aquarium clock"></canvas></div>
+<div class="dial"><button id="dial" aria-label="Next featured app" title="Next featured app"></button></div>
+</div>
+<div class="transport">
+<button id="pause" aria-label="Pause animation" title="Pause animation"><span></span></button>
+<strong id="featured" aria-live="polite">Aquarium</strong>
+<div id="dots"></div>
+<button id="prev" aria-label="Previous featured app">←</button><button id="next" aria-label="Next featured app">→</button>
+</div>
+</section>
+<div id="browse">
+<nav aria-label="Gallery">
+<button id="appsTab" aria-pressed="true">Apps <small>64</small></button>
+<button id="uiTab" aria-pressed="false">Web console <small>12</small></button>
+</nav>
+<label class="find" id="find"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><input type="search" placeholder="Find an app" aria-label="Find an app" id="query"></label>
+</div>
+<div id="filters" role="group" aria-label="Filter by category"></div>
+<p id="about" hidden>The console runs on the Pico. Open a screenshot to explore its controls on desktop or mobile.</p>
+<div id="results"></div>
+<p id="empty" hidden>No matching apps. <button id="reset">Clear filters</button></p>
+<noscript>Enable JavaScript to browse the gallery.</noscript>
+<footer><strong>VFDash</strong><span>Firmware renders and dashboard screenshots use sample data.</span><a href="#top">Back to top ↑</a></footer>
+</main>
+<dialog id="detail" aria-labelledby="title">
+<div class="toolbar"><div><small id="type"></small><h2 id="title"></h2></div><button id="dismiss" aria-label="Close">×</button></div>
+<div id="art"><img id="large" alt=""></div>
+<div class="toolbar"><span id="count"></span><a id="original" target="_blank" rel="noopener">Open PNG ↗</a>
+<button id="back" aria-label="Previous screenshot">←</button><button id="forward" aria-label="Next screenshot">→</button></div>
+</dialog>
+</body>
+</html>
