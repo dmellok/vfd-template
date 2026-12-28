@@ -39,3 +39,21 @@ Thumbs.db
 
 # Claude Code
 .claude/
+
+# Local configuration, signing key and firmware (contains Wi-Fi credentials)
+.env
+.env.*
+!.env.example
+.keys/
+*.uf2
+*.ota
+*.bin.signed
+*.pem
+*.key
+__pycache__/
+
+# Mac MQTT publisher environment
+.venv-vfdash/
+
+# Optional high-compression OTA build tool
+.venv-ota/

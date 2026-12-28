@@ -1,0 +1,10 @@
+x = #80ffdc  phosphor
+---
+.xxxxx.
+..xxx..
+..xxx..
+.xxxxx.
+xxxxxxx
+...x...
+...x...
+...x...

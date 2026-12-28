@@ -1,0 +1,16 @@
+x = #80ffdc  phosphor
+---
+........xxxx............
+.......xx..xxx..........
+......xxxxxxxxxx.....xx.
+....xxx..xx..xxxx...xxx.
+...xx...xx..xx..xx.xx.x.
+..xx....xx..xx...xxx..x.
+.xx..xx.xx..xx....x..xx.
+.x...xx.xx..xx....x.xx..
+.xx.....xx..xx....x..xx.
+..xx..x.xx..xx...xxx..x.
+...xxxx..xx..xx.xx.xx.x.
+......xxxxxxxxxxx...xxx.
+.........xx..xx......xx.
+..........xxxx..........

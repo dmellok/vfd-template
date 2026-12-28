@@ -1,0 +1,1439 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101416">
+<link rel="icon" href="data:,">
+<title>VFDash · Device console</title>
+<style>
+:root{color-scheme:dark;--mint:#75f7cb;--dim:#a1adb0;--line:#2c3437;--panel:#191f22;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#101416;color:#f0f5f5;font:15px/1.5 system-ui,sans-serif}
+main{max-width:970px;margin:auto;padding:0 24px 40px}
+header,.row,.brand,.tag,footer{display:flex;align-items:center;gap:12px}
+header,.row,footer{justify-content:space-between}
+header{height:88px}
+.brand{font-weight:680;font-size:22px;letter-spacing:-.9px}
+svg{color:var(--mint)}
+.tag,small,dt,footer{font:12px var(--mono);color:var(--dim)}
+.tag{gap:8px}
+.tag:before{content:"";width:7px;height:7px;border-radius:50%;background:#ffbf75}
+.live{color:var(--mint)}
+.live:before{background:currentColor;box-shadow:0 0 12px #75f7cb88}
+section{border:1px solid var(--line);border-radius:16px;background:var(--panel);margin-bottom:18px;padding:24px}
+#display{background:radial-gradient(ellipse at 35% 0,#14302b80,transparent 70%),#0a1414;padding:28px;border:1px solid #28443e;border-radius:14px;color:var(--mint);position:relative}
+#display:after{content:"";position:absolute;inset:0;background:radial-gradient(#75f7cb12 .9px,transparent 1px) 0 0/5px 5px;pointer-events:none}
+#display .row{font:13px var(--mono);color:#97c9ba}
+canvas{width:min(100%,510px);display:block;margin:27px auto;filter:drop-shadow(0 0 8px #55fed344)}
+dl{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:24px 4px 0}
+dt{text-transform:uppercase;font-size:11px;letter-spacing:1px}
+dd{margin:7px 0 0;font:17px var(--mono)}
+h1,h2,h3,p{margin:0}
+h2{font-size:18px;font-weight:600;letter-spacing:-.4px}
+h3{font-size:15px;font-weight:600}
+p{color:var(--dim);font-size:14px;margin:6px 0 15px}
+.grid{display:grid;grid-template-columns:1.24fr 1fr;gap:18px}
+.grid section{min-width:0}
+pre{font:12px/1.9 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:#c2dcd5;margin:16px 0 0;max-height:390px;overflow-y:auto}
+button,input,.button{font:inherit;color:inherit;padding:11px 14px;border-radius:8px;border:1px solid #394346;background:transparent;max-width:100%}
+button,.button{display:inline-block;cursor:pointer;font-size:14px;font-weight:550;text-decoration:none;text-align:center}
+button:hover,.button:hover{border-color:var(--mint)}
+button:disabled{opacity:.45;cursor:wait}
+.primary{color:#0a2620;background:var(--mint);border-color:var(--mint)}
+input{display:block;width:100%;margin:6px 0 14px;background:#101416}
+input:focus{outline:2px solid var(--mint)}
+input[type=file]{padding:9px 10px;font:12px var(--mono)}
+input::file-selector-button{background:#303b3e;color:white;border:0;padding:6px 8px;border-radius:4px;cursor:pointer;margin-right:10px}
+label{font-size:13px;color:#c4d2d2}
+hr{border:none;border-top:1px solid var(--line);margin:22px 0}
+summary{cursor:pointer;font-weight:550}
+details p{margin-bottom:12px}
+output{display:block;font-size:14px;color:var(--mint);overflow-wrap:anywhere}
+output:not(:empty){margin-top:15px}
+.error{color:#ffb184}
+progress{width:100%;accent-color:var(--mint);margin-top:12px}
+[hidden]{display:none!important}
+@media(max-width:730px){main{padding:0 14px 30px}header{height:70px}section{padding:16px}#display{padding:16px}#display .row{font-size:11px}dl{grid-template-columns:1fr 1fr;gap:19px}dd{font-size:15px}.grid{display:block}footer{font-size:11px}canvas{margin:24px auto}}
+a{color:var(--mint)}
+#pixels{width:min(100%,768px);image-rendering:pixelated}
+nav{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:18px 0 24px}
+nav button{border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--dim)}
+nav button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
+.grid{gap:34px}
+.grid form{min-width:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+select{display:block;width:100%;font:inherit;padding:13px;margin:6px 0 14px;background:#101416;border:1px solid #394346;border-radius:8px}
+input[type=checkbox]{display:inline;width:auto;margin:6px 5px 22px 0;accent-color:var(--mint)}
+label{display:block}
+#order{margin-bottom:16px}
+#order>div{display:flex;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+#order label{flex:1;display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px}
+#order input[role=switch]{appearance:none;cursor:pointer;background:#374348;border:1px solid #607174;flex:none;width:34px;height:20px;padding:2px;margin:0;border-radius:12px}
+#order input[role=switch]:before{content:"";display:block;background:#c4cfd0;width:14px;height:14px;border-radius:50%}
+#order input[role=switch]:checked{background:var(--mint);border-color:var(--mint)}
+#order input[role=switch]:checked:before{transform:translateX(14px);background:#10312a}
+#order .excluded span,#order .excluded input[type=number]{color:var(--dim)}
+#order .excluded small{color:#fbc186}
+#tools{min-width:0}
+#session label{display:flex;align-items:center;gap:10px}
+#minutes{width:77px;margin:0}
+#session .actions{align-items:center}
+#watchLap{display:block;margin:8px 0 14px}
+#tools select{padding:11px 6px}
+#tools input{min-width:0}
+#worldForm select{font-size:14px}
+#countdown,#watchTime{font:18px var(--mono);color:var(--mint)}
+#draft{color:#ffcf99}
+#rotation>.row:last-child{position:sticky;bottom:0;background:var(--panel);padding:10px 0}
+#order small{display:block;font-size:11px;margin-top:2px}
+#order .playing small{color:var(--mint)}
+#order input[type=number]{width:61px;margin:0;padding:7px 5px;font:14px var(--mono)}
+#order button{padding:5px 9px}
+#feedback:not(:empty){position:sticky;bottom:8px;background:#101416;padding:12px;border-radius:8px}
+@media(max-width:730px){.grid form+form{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}nav{justify-content:space-between;gap:0}nav button{padding:10px 4px;font-size:13px}#order button{padding:6px}#order input[type=number]{width:48px}#order>div{gap:4px}}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+#remote{margin-top:16px}
+#playhead{height:3px;background:#32423f}
+#elapsed{height:100%;background:var(--mint);width:0}
+.deck,.keys,.light{display:flex;align-items:center;gap:6px}
+.deck{margin-top:15px;justify-content:space-between;gap:16px}
+.deck button{padding:8px 13px;min-height:41px}
+.keys svg{width:18px;height:18px;display:block;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linejoin:round}
+#hold,#power{min-width:92px}
+.light{flex:1;max-width:400px;gap:12px}
+#level{min-width:55px;flex:1;margin:0;padding:0;accent-color:var(--mint);cursor:pointer}
+#levelValue{font:13px var(--mono);color:var(--mint);display:inline-block;min-width:3ch}
+#auto[aria-pressed=true]{border-color:#477565;color:var(--mint)}
+#current{font-size:17px}
+#order .playing span{color:var(--mint)}
+#order .playing{border-top-color:#497860}
+#order button{min-height:36px}
+#order .move{display:flex;gap:4px}
+#order .move button{font-size:16px;padding:3px 8px}
+#feedback:not(:empty){position:fixed;z-index:2;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;border:1px solid currentColor;box-shadow:0 4px 24px #0008}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+#liveMode{color:var(--mint)}
+#feedFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 14px}
+.danger{color:#ffc694}
+#device .grid>div{min-width:0}
+#device details{padding:14px 0}
+#device details+details{border-top:1px solid var(--line)}
+@media(max-width:875px){
+ .deck{display:grid;grid-template-columns:auto 1fr;gap:16px 5px}
+ #power{justify-self:end;min-width:0}
+ .deck button{padding:8px}
+ #hold{min-width:70px}
+ .light{grid-area:2 / 1 / 3 / 3;max-width:none}
+ #order>div{display:grid;grid-template-columns:1fr auto auto auto;gap:6px}
+ #order label{grid-column:1/-1;grid-row:1}
+ #order span{display:flex;flex:1;justify-content:space-between;align-items:center}
+ #order input[type=number]{grid-column:2;grid-row:2;width:52px}
+ #order button{padding:6px 8px}
+ #order .move{grid-column:1;grid-row:2;flex-direction:row}
+ #order .move button{min-width:41px}
+ #order .show{grid-row:2;grid-column:3}
+ #order .pin{grid-row:2;grid-column:4}
+ #device .grid>div+div{margin-top:24px}
+}
+@media(max-width:730px){
+ #screens{display:flex;flex-direction:column;gap:22px}
+ #tools{display:contents}
+ #tools hr{display:none}
+ #session,#watch{order:-1}
+ #screens form{border-top:1px solid var(--line);padding-top:20px;margin:0}
+ #screens #session{border:0;padding:0}
+ nav button{font-size:12px}
+}
+#gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px;margin-top:16px}
+#gallery canvas{width:100%;display:block;margin:0;padding:16px 10px;background:#071413;border:1px solid var(--line);border-radius:9px;filter:none}
+#gallery .chosen canvas{border-color:#579b86}
+#gallery .row{gap:8px;margin-top:10px}
+#gallery h3{margin-right:auto}
+#gallery button,#stopTrial{font-size:13px;padding:8px 12px}
+#gallery button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
+#gallery button:disabled{color:var(--mint);border-color:transparent;opacity:1;cursor:default}
+#themeStatus{color:var(--mint);align-self:center}
+#themeLink,#visualLink{color:var(--mint);margin-bottom:16px}
+#sampleApp{width:auto;margin:0}
+#themes>.row{flex-wrap:wrap}
+@media(max-width:730px){
+ nav{display:grid;grid-template-columns:repeat(3,1fr)}
+ nav button{font-size:14px}
+ #gallery{grid-template-columns:1fr}
+ #gallery button{padding:8px}
+}
+#setup{max-width:448px;margin:clamp(0px,4vh,42px) auto;padding:0;overflow:hidden}
+#setup .join{padding:22px 26px 24px}
+#setup h2{font-size:24px;letter-spacing:-.8px}
+#setup form button.primary{width:100%;margin:6px 0 0;padding:13px}
+#defaults{display:block;margin:12px auto 0;border-color:transparent;font-size:13px;color:#abc3bc}
+.landscape{width:100%;display:block;height:auto;aspect-ratio:256/78;background:#081a21}
+.wave{animation:transmit 2.6s ease-out infinite}
+.w2{animation-delay:.26s}
+.w3{animation-delay:.52s}
+@keyframes transmit{0%,75%,100%{opacity:.26}26%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.wave{animation:none}}
+.noMotion .wave{animation:none}
+#radio .quality{font:15px var(--mono);color:var(--mint)}
+#radio .hero{display:grid;grid-template-columns:1fr 1.2fr;overflow:hidden;border-radius:12px;background:#0b1b1d;border:1px solid #2b4946}
+#radio .landscape{align-self:center}
+@media(min-width:731px){#radio .landscape{mask-image:linear-gradient(90deg,transparent,#000 13%)}}
+#radio .hero{background:linear-gradient(#081a21,#123336 70%,#071a1d)}
+#trace{cursor:crosshair;touch-action:pan-y}
+#trace:focus-visible{outline:2px solid var(--mint);outline-offset:5px}
+#readout{color:#bfdad4}
+.linkData{padding:16px 22px;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(#081a21,#123336 70%,#071a1d)}
+.linkData strong{font:600 clamp(30px,4vw,43px)/1.35 var(--mono);letter-spacing:-2px}
+.linkData strong span{font-size:18px;letter-spacing:0}
+.linkData small{font-size:13px;color:#a6c8c2}
+#radio .lower{margin-top:25px;display:grid;gap:30px;grid-template-columns:1.2fr 1fr}
+#radio .lower>div{min-width:0}
+#radio .trace{background:#0b1619;padding:14px 15px;margin:12px 0;border-radius:9px}
+#trace{display:block;width:100%;height:96px;overflow:visible}
+#traceLegend{margin:14px 0 19px;font:12px var(--mono);color:var(--dim)}
+#radio details{border-top:1px solid var(--line);padding:14px 0}
+#radio details p{margin:9px 0 14px}
+#radio summary{font-size:14px}
+#radio h3{font-size:16px}
+#radio .trace small{display:flex;justify-content:space-between;margin-top:9px}
+.secret{display:flex;position:relative}
+.secret input{padding-right:74px}
+.secret button{position:absolute;top:8px;bottom:16px;right:3px;padding:0 12px;background:#101416;border:none;font-size:13px;color:var(--mint)}
+#setup input,#station input{font-size:16px}
+#networkLink{padding:0;border:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit}
+#networkLink:after{content:' ↗';color:var(--mint)}
+#networkLink:hover{color:var(--mint)}
+@media(max-width:730px){
+ nav{grid-template-columns:repeat(12,minmax(0,1fr))}
+ nav button{grid-column:span 3;font-size:13px}
+ nav button:nth-child(n+5){grid-column:span 4}
+ #radio .hero,#radio .lower{display:flex;flex-direction:column}
+ #radio .landscape{order:-1}
+ .linkData{padding:14px 17px}
+ #setup .join{padding:17px}
+ #setup{margin:0 auto}
+}
+#desk .grid{grid-template-columns: minmax(180px,2fr) minmax(0,3fr)}
+#toolForm{min-width:0;border-left:1px solid var(--line);padding-left:26px}
+#toolReadout{font:24px var(--mono);color:var(--mint);margin:10px 0 18px;overflow-wrap:anywhere}
+#toolReadout:empty{display:none}
+#toolForm .row{margin-bottom:10px}
+#toolForm>.actions:last-child{margin-top:16px}
+#toolForm [data-tool=list] label{display:flex;align-items:center;gap:12px}
+#toolForm [type=checkbox]{margin:0 0 6px;width:18px;height:18px}
+#toolForm [data-add]{font:20px var(--mono);min-width:64px}
+#screenSearch{margin:0 0 7px}
+#matches{display:block;margin-bottom:10px}
+nav{flex-wrap:wrap}
+@media(max-width:730px){
+ #toolForm{border:0;border-top:1px solid var(--line);padding:15px 0 0;margin-top:18px}
+ nav button:nth-child(n+5){grid-column:span 3}
+ #toolForm .actions button{padding:9px;font-size:13px}
+}
+#cityChoices{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px;margin-bottom:16px}
+#cityChoices button{display:flex;gap:9px;align-items:center;text-align:left;padding:12px 10px}
+#cityChoices span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cityChoices small,#zoneInfo{color:var(--mint)}
+#cityDialog{width:min(440px,94vw);color:inherit;background:var(--panel);padding:20px;border-radius:14px;border:1px solid #425a56}
+#cityDialog::backdrop{background:#05090bc9}
+#cityDialog .row{margin-bottom:14px}
+#cityDialog small{display:block;margin:8px 0;line-height:1.5}
+#cityDialog a{color:inherit}
+#cityList{max-height:clamp(120px,30vh,250px);overflow:auto;margin:10px 0 14px;background:#101416;border-radius:8px;overscroll-behavior:contain}
+#cityList button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:44px}
+#cityList button:is(:hover,[aria-pressed=true],:focus-visible){background:#153b33;color:var(--mint)}
+#cityList small{margin:0;text-align:right}
+#cityDialog hr{margin:16px 0}
+#cityDialog input{margin-bottom:9px}
+#cityUse{width:100%}
+</style>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#081a21"/><stop offset="1" stop-color="#16443f"/>
+ </linearGradient>
+ <g id="pine"><path d="M0 0h1v3h1v2h1v1H2v2h2v1H3v2h2v2H1v3H0v-3h-4v-2h2V9h-1V8h2V6h-1V5h1V3h1z"/></g>
+ <g id="forest">
+  <use href="#pine" x="4" y="3"/><use href="#pine" x="11" y="6"/>
+  <use href="#pine" x="18"/><use href="#pine" x="25" y="5"/>
+  <use href="#pine" x="34" y="8"/><use href="#pine" x="39" y="4"/>
+ </g>
+ <symbol id="hills" viewBox="0 0 256 78">
+  <rect width="256" height="78" fill="url(#dusk)"/>
+  <g shape-rendering="crispEdges">
+   <path fill="#77baab" d="M8 11h1v1H8zM33 22h1v1h-1zM68 11h1v1h-1zM85 26h1v1h-1zM58 33h1v1h-1zM108 8h1v1h-1zM192 11h1v1h-1zM170 30h1v1h-1zM240 31h1v1h-1zM233 8h1v1h-1zM73 31h1v1h-1zM218 27h1v1h-1zM51 4h1v1h-1zM179 45h1v1h-1z"/>
+   <path fill="#bae5cc" d="M47 14h1v2h2v1h-2v2h-1v-2h-2v-1h2zM186 24h1v1h1v1h-1v1h-1v-1h-1v-1h1zM95 35h1v1h1v1h-1v1h-1v-1h-1v-1h1z"/>
+   <path fill="#ffce84" d="M212 9h4v1h-2v2h-1v4h1v2h2v1h4v-1h2v2h-2v1h-2v1h-5v-1h-2v-2h-2v-2h-1v-4h1v-2h1v-1h2z"/>
+   <path fill="#24605a" d="M0 40h8v2h8v3h7v3h5v-3h5v-3h5v-3h4v-3h4v-3h4v2h5v3h5v3h5v4h7v4h8v3h22v5h42v-8h9v-4h6v-4h5v-3h6v3h6v4h4v4h8v-4h6v-3h6v-3h6v-3h5v-3h5v3h5v3h6v4h7v-3h7v-3h7v-4h8v45H0z"/>
+   <path fill="#509686" d="M28 48h5v-3h5v-3h5v-4h4v-3h3v-2h-4v3h-4v3h-4v3h-5v3h-5zM194 45h7v-3h7v-3h4v-3h4v-3h-5v3h-5v3h-6v3h-6z"/>
+   <path fill="#143e3e" d="M0 49h10v3h10v3h20v-4h8v-3h8v-3h9v3h9v3h8v3h10v3h17v4h60v-3h19v-3h10v-3h12v-3h6v-3h7v-3h6v3h7v4h14v3h6v25H0z"/>
+   <g fill="#0c2b2d"><use href="#forest" x="9" y="48"/><use href="#forest" x="50" y="52"/><use href="#forest" x="170" y="50"/><use href="#forest" x="213" y="46"/></g>
+   <path fill="#071a1d" d="M0 56h15v4h9v3h10v3h14v1h28v-2h15v-3h10v-3h11v-3h33v3h13v3h14v3h20v2h14v-2h16v-3h11v-3h11v-3h12v22H0z"/>
+   <g fill="#071a1d"><use href="#forest" transform="translate(-11 37) scale(1.6)"/><use href="#forest" transform="translate(215 38) scale(1.6)"/></g>
+   <path fill="#58b69d" d="M76 65h15v-3h10v-3h11v-3h33v1h-32v3h-11v3H92v3H76z"/>
+   <path fill="#21615a" d="M108 63h17v1h-17zM98 67h10v1H98zM53 70h19v1H53zM131 60h13v1h-13zM162 68h12v1h-12zM182 72h13v1h-13z"/>
+   <path fill="#153c3a" d="M145 56v-9h3v-2h10v2h3v11h-8v-2z"/>
+   <path fill="#89ceac" d="M143 47h2v-2h2v-2h11v2h2v2h2v1h-3v-2h-2v-1h-9v2h-2v1h-3z"/>
+   <path fill="#ffd184" d="M149 49h2v3h-2zM153 49h2v3h-2z"/>
+  </g>
+  <g fill="none" stroke="#80ffdc" stroke-linejoin="round">
+   <path d="M118 56l10-31 10 31m-15-16h10l-14 14h18l-14-14 8-6h-6l8 6m-5-6V20" stroke-width="1.35"/>
+   <path d="M113 56l15-27 15 27" opacity=".38"/>
+   <g stroke-width="1.8" stroke-linecap="round">
+    <path class="wave w1" d="M122 13a9 9 0 0 0 0 14m12-14a9 9 0 0 1 0 14"/>
+    <path class="wave w2" d="M117 9a15 15 0 0 0 0 22m22-22a15 15 0 0 1 0 22"/>
+    <path class="wave w3" d="M112 5a22 22 0 0 0 0 30m32-30a22 22 0 0 1 0 30"/>
+   </g>
+  </g>
+  <circle cx="128" cy="20" r="5" fill="#ffcd75" opacity=".14"/><circle cx="128" cy="20" r="2.4" fill="#ffce84"/>
+ </symbol>
+</defs>
+</svg>
+<main>
+<header>
+<div class="brand"><svg width="32" height="28" viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="1.5" y="3" width="29" height="22" rx="5"/><path d="M7 10l4 8 4-8m3 8h7"/></svg>VFDash</div>
+<div id="state" class="tag" role="status">Connecting</div>
+</header>
+<section id="setup" hidden>
+<svg class="landscape" viewBox="0 0 256 78" aria-hidden="true"><use href="#hills"/></svg>
+<div class="join">
+<h2>Connect to Wi-Fi</h2>
+<p>Enter your 2.4 GHz network details. After the Pico restarts, its new address will appear on the display.</p>
+<form id="wifi">
+<label>Network name<input name="ssid" required maxlength="32" autocapitalize="none" spellcheck="false"></label>
+<label for="wifiSecret">Wi-Fi password</label>
+<div class="secret"><input id="wifiSecret" type="password" name="password" minlength="8" maxlength="63" autocomplete="new-password" placeholder="Blank for open Wi-Fi"><button type="button" aria-label="Show Wi-Fi password">Show</button></div>
+<button class="primary">Save and connect</button>
+</form>
+<button id="defaults">Restore build defaults</button>
+<output id="saved" role="status"></output>
+</div>
+</section>
+<div id="dashboard" hidden>
+<section>
+<div id="display">
+<div class="row"><span id="caption">Live display</span><span id="date"></span></div>
+<canvas id="pixels" width="768" height="150" aria-label="Live display" hidden></canvas>
+<div class="row"><span id="ntp"></span><span id="liveMode"></span></div>
+</div>
+<div id="remote" hidden>
+<div id="playhead"><div id="elapsed"></div></div>
+<div class="deck">
+<div class="keys">
+<button data-show="previous" title="Previous screen" aria-label="Previous screen"><svg viewBox="0 0 20 20"><path d="M4 3v14M16 4 7 10l9 6z"/></svg></button>
+<button id="hold" class="primary">Pause</button>
+<button data-show="next" title="Next screen" aria-label="Next screen"><svg viewBox="0 0 20 20"><path d="M16 3v14M4 4l9 6-9 6z"/></svg></button>
+</div>
+<div class="light">
+<label for="level">Brightness <b id="levelValue"></b></label>
+<input id="level" aria-label="Live brightness" type="range" min="1" max="255">
+<button id="auto" title="Return to the brightness schedule">Auto</button>
+</div>
+<button id="power">Standby</button>
+</div>
+</div>
+<dl>
+<div><dt>IP address</dt><dd id="ip"></dd></div>
+<div><dt><button id="networkLink" aria-label="Open Wi-Fi signal history">Wi-Fi signal</button></dt><dd id="signal"></dd></div>
+<div><dt>Uptime</dt><dd id="up"></dd></div>
+<div><dt>Free memory</dt><dd id="ram"></dd></div>
+</dl>
+</section>
+<section>
+<h2 id="current">Loading display controls…</h2>
+<div id="controls" hidden>
+<nav aria-label="Device controls"><button data-tab="screens" aria-pressed="true">Screens</button><button data-tab="desk">Tools</button><button data-tab="themes">Themes</button><button data-tab="radio" aria-pressed="false">Wi-Fi</button><button data-tab="sources">Sources</button><button data-tab="alertsPanel">Alerts</button><button data-tab="feeds">Feeds</button><button data-tab="device">System</button></nav>
+<div id="screens" class="grid">
+<form id="rotation">
+<div class="row"><h3>Rotation</h3><small id="count"></small></div>
+<p>Switch apps on or off and set their seconds on screen. Use Show for a 20-second preview or Pin to hold a screen. The pin fades after four seconds. Resume returns to rotation.</p>
+<input type="search" aria-label="Find a screen" placeholder="Find a screen" id="screenSearch"><small id="matches"></small>
+<div id="order"></div>
+<div class="row"><button class="primary">Save rotation</button><small id="draft" role="status"></small></div>
+</form>
+<div id="tools">
+<form id="session">
+<div class="row"><h3>Focus timer</h3><strong id="countdown">Ready</strong></div>
+<p>Pin Focus timer to keep it in view. It keeps counting while other screens play.</p>
+<div class="actions"><label>Minutes <input type="number" id="minutes" min="1" max="180" value="25" required></label>
+<button class="primary" id="beginFocus">Start</button>
+<button type="button" id="pauseFocus" hidden>Pause</button>
+<button type="button" id="cancelFocus" hidden>Cancel</button></div>
+</form>
+<hr>
+<div id="watch">
+<div class="row"><h3>Stopwatch</h3><strong id="watchTime">00:00:00.0</strong></div>
+<small id="watchLap">No laps yet</small>
+<div class="actions">
+<button type="button" class="primary" id="watchToggle">Start</button>
+<button type="button" id="watchSplit" data-action="watchLap" hidden>Lap</button>
+<button type="button" id="watchReset" data-action="watchReset" hidden>Reset</button>
+<button type="button" data-show="stopwatch">Show</button>
+</div>
+</div>
+<hr>
+<form id="worldForm">
+<h3>World clock</h3>
+<p>Select a clock to change its location. Office Hours and Meeting Planner use the same cities.</p>
+<div class="pair" id="cityChoices"></div>
+<div class="actions"><button class="primary">Save cities</button><button type="button" data-show="world">Show</button><small role="status" id="citySaved"></small></div>
+</form>
+<hr>
+<form id="eventForm">
+<h3>Event countdown</h3>
+<p id="eventZone"></p>
+<label>Event name<input id="eventName" maxlength="28" pattern="[ -~]+" title="Use plain English letters, numbers or punctuation" required></label>
+<label>Date and time<input id="eventTime" type="datetime-local" min="2024-01-02T00:00" max="2037-12-30T23:59" required></label>
+<div class="actions"><button class="primary">Save event</button><button type="button" id="newYear">Use New Year</button><button type="button" data-show="countdown">Show</button></div>
+</form>
+<hr>
+<form id="appearance">
+<h3>Clock &amp; display</h3>
+<p>The slider above overrides the schedule until you choose Auto or restart. Saving here restores the schedule. Equal hours disable dimming.</p>
+<div class="actions"><button type="button" id="themeLink">Change theme</button>
+<button type="button" id="visualLink">Now playing visualiser</button></div>
+<div class="pair">
+<label>Day brightness<input type="number" name="bright" min="1" max="255" required></label>
+<label>Night brightness<input type="number" name="dim" min="1" max="255" required></label>
+<label>Night starts (0–23)<input type="number" name="from" min="0" max="23" required></label>
+<label>Day starts (0–23)<input type="number" name="to" min="0" max="23" required></label>
+</div>
+<label><input type="checkbox" name="animate"> Animate icons and scroll long titles</label>
+<button class="primary">Save display</button><p>Brightness runs from 1 to 255. Night hours use the time zone set in System.</p>
+</form>
+</div>
+</div>
+<div id="desk" hidden>
+<div class="grid">
+<div>
+<label for="instrument">Desk tool</label>
+<select id="instrument"></select>
+<p id="toolHelp"></p>
+<div id="toolReadout" aria-live="polite"></div>
+<small>Updates pin the tool on your VFD. Tool data lasts until restart and is visible on your LAN.</small>
+</div>
+<form id="toolForm">
+<div data-tool="note">
+<label>First line<input id="note0" maxlength="40" placeholder="What do you want to remember?"></label>
+<label>Second line<input id="note1" maxlength="40"></label>
+<label>Third line<input id="note2" maxlength="40"></label>
+</div>
+<div data-tool="list" hidden>
+<label><input type="checkbox" id="check0" aria-label="First task done"><input id="item0" maxlength="36" placeholder="First task" aria-label="First task"></label>
+<label><input type="checkbox" id="check1" aria-label="Second task done"><input id="item1" maxlength="36" placeholder="Second task" aria-label="Second task"></label>
+<label><input type="checkbox" id="check2" aria-label="Third task done"><input id="item2" maxlength="36" placeholder="Third task" aria-label="Third task"></label>
+</div>
+<div class="actions" data-tool="tally" hidden>
+<button type="button" data-add="-10">−10</button><button type="button" data-add="-1">−1</button><button type="button" class="primary" data-add="1">+1</button><button type="button" data-add="10">+10</button>
+</div>
+<div data-tool="score" hidden>
+<div class="row">Home <div class="actions"><button type="button" data-add="-1" data-side="0">−1</button><button type="button" data-add="1" data-side="0">+1</button></div></div>
+<div class="row">Away <div class="actions"><button type="button" data-add="-1" data-side="1">−1</button><button type="button" data-add="1" data-side="1">+1</button></div></div>
+</div>
+<div data-tool="rounds" hidden>
+<div class="pair"><label>Work · seconds<input type="number" id="workSec" min="1" max="3600"></label><label>Rest · seconds<input type="number" id="restSec" min="0" max="3600"></label></div>
+<label>Rounds<input type="number" id="roundCount" min="1" max="99"></label>
+</div>
+<div data-tool="beat" hidden>
+<label>Beats per minute<input id="bpm" type="number" min="30" max="240"></label>
+</div>
+<div data-tool="kitchen" hidden>
+<label>Timer<select id="slot"><option>A</option><option>B</option><option>C</option></select></label>
+<div class="pair"><label>Minutes<input type="number" id="timerMin" value="5" min="0" max="1439"></label><label>Seconds<input type="number" id="timerSec" value="0" min="0" max="59"></label></div>
+</div>
+<div data-tool="convert" hidden>
+<label>Convert<select id="units"></select></label>
+<label>Value<input id="quantity" required type="number" step="any" min="-1000000" max="1000000" value="100"></label>
+</div>
+<div data-tool="meeting" hidden>
+<label>Meeting time on this computer<input id="meetTime" required type="datetime-local" min="2024-01-01T00:00" max="2037-12-30T23:59"></label>
+</div>
+<div data-tool="shift" hidden>
+<div class="pair"><label>Shift start<input type="time" id="shiftFrom"></label><label>Shift end<input type="time" id="shiftTo"></label></div>
+</div>
+<div class="actions"><button class="primary" id="toolApply">Pin to VFD</button><button type="button" id="toolClear">Clear</button><button type="button" id="toolResume">Resume rotation</button></div>
+</form>
+</div>
+</div>
+<div id="themes" hidden>
+<div class="row"><h3 id="galleryHeading">Theme gallery</h3>
+<select id="sampleApp" aria-label="Sample screen"><option value="clock">Clock</option><option value="media">Now playing</option><option value="network">Wi-Fi</option><option value="weather">Weather now</option><option value="forecast">Five-day forecast</option><option value="limits">Plan limits</option></select></div>
+<p id="themeHelp">Compare sample readings here. Try a theme on the VFD with live data for 20 seconds, or apply it to the clock and app screens.</p>
+<p id="visualHelp" hidden>Choose a visualiser for Now playing. The animation follows play and pause, using no audio input. Apply saves just this screen.</p>
+<div class="actions"><small id="themeStatus" role="status"></small><button id="stopTrial" data-action="endTrial" hidden>Stop preview</button></div>
+<p id="loading">Loading previews…</p>
+<button id="sampleError" hidden>Retry previews</button>
+<div id="gallery" hidden></div>
+</div>
+<div id="sources" class="grid" hidden>
+<form id="broker" autocomplete="off">
+<h3>Home Assistant · MQTT</h3>
+<p id="mqtt"></p>
+<div class="pair"><label>Broker address<input name="host" maxlength="63" placeholder="Empty disables MQTT" spellcheck="false"></label>
+<label>Port<input type="number" name="port" min="1" max="65535" required></label></div>
+<label>Username<input name="user" maxlength="63" autocapitalize="none" spellcheck="false"></label>
+<label>Password<input name="password" type="password" maxlength="95" autocomplete="new-password"></label>
+<p>Use a dedicated account on your trusted LAN. HTTP and MQTT are unencrypted. Re-enter the password if you change the address, port or user.</p>
+<button class="primary">Save MQTT</button> <button type="button" id="env">Use .env</button> <button type="button" data-action="reconnect">Reconnect</button>
+</form>
+<form id="forecast">
+<h3>Weather</h3>
+<p id="weather"></p>
+<label>Display name<input name="place" maxlength="26" required></label>
+<div class="pair">
+<label>Latitude<input name="lat" type="number" min="-90" max="90" step="any" required></label>
+<label>Longitude<input name="lon" type="number" min="-180" max="180" step="any" required></label>
+</div>
+<label>Weather pages<select name="weatherView"><option value="0">Today and next five days</option><option value="1">Today only</option><option value="2">Next five days only</option></select></label>
+<label><input name="autoWeather" type="checkbox"> Fetch every 15 minutes from <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></label>
+<button class="primary">Save weather</button> <button type="button" data-action="refresh">Refresh now</button>
+</form>
+</div>
+<div id="alertsPanel" class="grid" hidden>
+<form id="notify">
+<h3>Send an alert</h3>
+<p>Higher priorities interrupt lower ones. Alerts expire even while queued.</p>
+<label>Title<input name="title" maxlength="63" value="VFDash" required></label>
+<label>Message<input name="message" maxlength="79" required></label>
+<label>Detail<input name="detail" maxlength="79"></label>
+<div class="pair">
+<label>Priority<input name="priority" type="number" min="0" max="3" value="1" required></label>
+<label>Seconds<input name="duration" type="number" min="2" max="300" value="12" required></label></div>
+<button class="primary">Send alert</button> <button type="button" data-show="dismiss">Dismiss</button>
+</form>
+<form id="policy">
+<div class="row"><h3>Interruptions</h3><small id="queue"></small></div>
+<p>Applies to dashboard, webhook and MQTT alerts.</p>
+<label>Minimum priority<input name="minPriority" type="number" min="0" max="3" required></label>
+<label><input name="alerts" type="checkbox"> Allow alerts</label>
+<button class="primary">Save preferences</button><hr><button type="button" data-action="clearAlerts">Clear all alerts</button>
+</form>
+</div>
+<div id="feeds" hidden>
+<div class="grid">
+<form id="manualFeed">
+<h3>Send a reading</h3>
+<p>Publish once to the Pico. A new reading from any source replaces this one.</p>
+<label>Screen<select id="feedApp"></select></label>
+<div id="feedFields"></div>
+<label>Keep for (seconds)<input name="ttl" type="number" min="5" max="86400" value="180" required></label>
+<div class="actions"><button class="primary">Send and show</button><button type="button" id="clearFeed">Clear reading</button></div>
+</form>
+<div>
+<h3>Usage bars</h3>
+<p>Plan limits show percentage used. Local tokens compare today with the last seven days. Fable is included in Claude. A dash means the source has no reading.</p>
+<h3>MQTT topics</h3>
+<p>Send screen data to <code>vfdash/in/<span id="topic"></span></code>. The Mac helper sends local tokens and plan limits. Its refresh schedule runs on the Mac.</p>
+<h3>Webhooks</h3>
+<p>For automations, POST JSON to <code>/api/feed</code> or <code>/api/notify</code> with the X-VFDash-Feed header and FEED_KEY from .env.</p>
+</div>
+</div>
+</div>
+<div id="radio" hidden>
+<div class="hero">
+ <div class="linkData">
+  <h3 class="quality" id="rating">Waiting for signal</h3>
+  <strong><b id="radioLevel">—</b> <span>dBm</span></strong>
+  <small>2.4 GHz · <span id="radioIp"></span></small>
+ </div>
+ <svg class="landscape" viewBox="0 0 256 78" aria-hidden="true"><use href="#hills"/></svg>
+</div>
+<div class="lower">
+ <div>
+  <div class="row"><h3>Signal history</h3><small id="readout">Last 60s</small></div>
+  <div class="trace">
+   <svg id="trace" tabindex="0" role="slider" aria-label="Wi-Fi reading" aria-valuemin="0" aria-valuemax="59" aria-valuenow="59" viewBox="0 0 354 88" preserveAspectRatio="none">
+    <path fill="none" stroke="#365451" stroke-dasharray="2 4" d="M0 0H354M0 22H354M0 44H354M0 66H354M0 88H354M0 0V88M90 0V88M180 0V88M270 0V88M354 0V88"/>
+    <path id="traceLine" fill="none" stroke="#75f7cb" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <path id="cursorLine" stroke="#c1dfd7" stroke-dasharray="3 3" stroke-width="1"/>
+    <circle id="traceEnd" cx="354" cy="44" r="3.7" fill="#ffcf88" visibility="hidden"/>
+   </svg>
+   <small><span>−60s</span><span>30s</span><span>Now</span></small>
+  </div>
+  <div class="row" id="traceLegend"><span>Collecting samples…</span></div>
+  <button data-show="network">Show on VFD</button>
+ </div>
+ <div>
+ <h3>Connection</h3>
+ <p>Open the console at <a id="deviceAddress"></a> on this network.</p>
+ <details><summary>Change network</summary>
+<p>Saving a new network restarts the device. Use a 2.4 GHz network and check the VFD for the new address.</p>
+<form id="station" autocomplete="off">
+<label>Network name<input name="ssid" maxlength="32" required spellcheck="false"></label>
+<label for="stationSecret">Wi-Fi password</label>
+<div class="secret"><input id="stationSecret" type="password" name="password" minlength="8" maxlength="63" autocomplete="new-password" placeholder="Blank for open Wi-Fi"><button type="button" aria-label="Show Wi-Fi password">Show</button></div>
+<div class="actions"><button>Save and restart</button><button type="button" id="restoreWifi">Use .env</button></div>
+</form>
+</details>
+<details><summary>Setup hotspot</summary>
+<p>Join the temporary network shown on the VFD, then open 192.168.4.1.</p>
+<button id="switch">Start setup hotspot</button>
+</details>
+<output id="switched" role="status"></output>
+ </div>
+</div>
+</div>
+<div id="device" hidden>
+<div class="grid">
+<div>
+<form id="timeForm">
+<h3>Time &amp; region</h3>
+<p>Use a POSIX time zone. Hours in the brightness schedule follow this setting.</p>
+<label>Time zone<input name="zone" maxlength="100" required spellcheck="false"></label>
+<label>Primary NTP server<input name="ntp" maxlength="100" required spellcheck="false"></label>
+<label>Backup NTP server<input name="fallback" maxlength="100" required spellcheck="false"></label>
+<div class="actions"><button class="primary">Save time</button><button type="button" data-action="sync">Sync now</button><button type="button" id="timeDefault">Use .env</button></div>
+</form>
+
+</div>
+<div>
+<h3>Firmware update</h3>
+<p id="space"></p>
+<form id="update">
+<input type="file" name="package" aria-label="Signed firmware package" accept=".ota" required>
+<button class="primary" id="install">Install update</button>
+<progress aria-label="Package upload" id="progress" max="100" value="0" hidden></progress>
+</form>
+<output id="result" role="status"></output>
+<hr>
+<h3>Restart device</h3>
+<p>Saved settings stay on the Pico. Restarting clears live readings, alerts and temporary overrides.</p>
+<button class="danger" id="restart">Restart Pico</button>
+<output id="restarting" role="status"></output>
+</div>
+</div>
+</div>
+</div>
+<output id="feedback" role="status"></output>
+</section>
+<section>
+<div class="row"><h2>Device log</h2><a class="button" href="/api/logs" download="vfdash.log">Download ↓</a></div>
+<pre id="logs">Fetching events…</pre>
+</section>
+<footer><span>Raspberry Pi Pico W</span><span id="build"></span></footer>
+</div>
+</main>
+<dialog id="cityDialog" aria-labelledby="cityTitle">
+<div class="row"><h3 id="cityTitle">Choose a city</h3><button id="cityCancel">Cancel</button></div>
+<label>City, country or time zone<input autofocus autocomplete="off" type="search" id="cityQuery" placeholder="Vilnius or Belgium"></label>
+<output id="cityStatus" role="status"></output>
+<div id="cityList" aria-label="Matching locations"></div>
+<button id="worldSearch" disabled>Search online</button>
+<small>Search more towns with <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noreferrer">Open-Meteo / GeoNames</a>.</small>
+<hr>
+<small id="zoneInfo"></small>
+<label>Display label · 12 characters<input id="cityLabel" maxlength="12" autocomplete="off"></label>
+<button id="cityUse" class="primary">Use location</button>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let busy=false, capacity=0, timer, bootId='';
+const message=(id,text,error=false)=>{ $(id).classList.toggle('error',error); $(id).textContent=text; };
+const names={clock:'Clock',network:'Network',weather:'Weather',home:'Home Assistant',media:'Now playing',energy:'Energy',server:'Server',usage:'Local tokens',limits:'Plan limits',calendar:'Calendar',daylight:'Daylight',focus:'Focus timer',pico:'Pico health',world:'World clock',hourly:'Hourly weather',countdown:'Event countdown',stopwatch:'Stopwatch',aquarium:'Aquarium',drive:'Vector Drive',orbit:'Orbit UTC',rain:'Rain Matrix',colony:'Colony',year:'Year Grid',reactor:'Reactor',
+ express:'Night Express',thermal:'Thermal Range',office:'Office Hours',tesseract:'Tesseract',air:'Air Desk',maze:'Maze Runner',
+ binary:'Binary Clock',scope:'Signal Lab',pulse:'Pico Pulse',jump:'Star Jump',traffic:'MQTT Traffic',sand:'Hourglass',
+ note:'Desk Note',list:'Checklist',tally:'Tally',score:'Scoreboard',rounds:'Intervals',beat:'Metronome',kitchen:'Kitchen Timers',
+             convert:'Unit Converter',meeting:'Meeting Planner',dry:'Dry Window',shift:'Workday',week:'Week Planner',epoch:'Unix Time',link:'Wi-Fi Stability',
+             skyline:'Neon Skyline',dunes:'Saturn Dunes',sparks:'Fireworks',helix:'Double Helix',spiral:'Spiral Galaxy',code:'Code Rain',flock:'Flyway',
+             ribbon:'Silk Waves',tunnel:'Prism Tunnel',orrery:'Orrery',snow:'Snow Cabin',spiro:'Spirograph',lava:'Lava Lamp',sail:'Night Sail',notify:'Notification'};
+let ready=false, pending=false;
+async function api(path,body){
+  const options={cache:'no-store',headers:{}};
+  if(body){
+    options.method='POST';
+    options.headers['Content-Type']='application/json';
+    options.body=JSON.stringify(body);
+  }
+  if(window.AbortSignal?.timeout)options.signal=AbortSignal.timeout(16000);
+  const response=await fetch('/api/'+path,options);
+  if(!response.ok)throw Error(await response.text());
+  return body?response.text():(path==='frame'||path.startsWith('themes?'))?response.arrayBuffer():response.json();
+}
+let latest, noticeTimer, levelDraft=false, progressStart=0;
+const command=(action,extra={})=>change('control',{action,...extra});
+function notice(text,error=false){
+  clearTimeout(noticeTimer);
+  message('feedback',text,error);
+  if(text&&!error)noticeTimer=setTimeout(()=>message('feedback',''),2800);
+}
+function showElapsed(ms){
+  const seconds=Math.floor(ms/1000);
+  const pad=n=>String(n).padStart(2,'0');
+  return pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60)+'.'+Math.floor(ms/100)%10;
+}
+function playhead(){
+  if(!latest)return;
+  const d=latest, left=Math.max(0,d.remaining-performance.now()+progressStart);
+  $('elapsed').style.width=d.duration&&!d.standby?(100-100*left/d.duration)+'%':'0';
+  $('watchTime').textContent=showElapsed(d.watchMs+(d.watchRunning?performance.now()-progressStart:0));
+  if(d.timerMs && !$('desk').hidden && ['kitchen','rounds'].includes(toolKey())){
+    const values=d.timerMs.map(ms=>Math.max(0,Math.ceil((ms-performance.now()+progressStart)/1000)));
+    const text=toolKey()==='rounds'?(values[3]?showElapsed(values[3]*1000).split('.')[0]+' left':'Idle'):
+      values.slice(0,3).map((v,i)=>'ABC'[i]+' '+(v?showElapsed(v*1000).split('.')[0]:'—')).join('   ');
+    if($('toolReadout').textContent!==text)$('toolReadout').textContent=text;
+  }
+  if(d.focusMs){
+    const ms=d.focusMs-(d.focusPaused?0:performance.now()-progressStart);
+    const seconds=Math.max(0,Math.ceil(ms/1000));
+    $('countdown').textContent=(d.focusPaused?'Paused · ':'')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  }else $('countdown').textContent='Ready';
+  const mode=d.standby?'Standby':d.active==='notify'?'Alert':d.held?'Held':d.preview?'Preview':'Rotating';
+  $('liveMode').textContent=mode+(d.duration&&!d.standby?' · '+Math.ceil(left/1000)+'s':'');
+}
+setInterval(playhead,100);
+let cursor=null;
+function inspectSignal(index){
+  cursor=index===null?null:Math.max(0,Math.min(index,59));
+  const i=cursor??59, v=latest?.signal?.[i];
+  const stamp=i===59?'Now':(59-i)+'s ago';
+  const text=stamp+' · '+(Number.isFinite(v)?v+' dBm':'No sample');
+  $('trace').setAttribute('aria-valuenow',i);
+  $('trace').setAttribute('aria-valuetext',text);
+  $('readout').textContent=cursor===null?'Last 60s':text;
+  $('cursorLine').setAttribute('d',cursor===null?'':'M'+i*6+' 0v88');
+}
+const traceGraph=$('trace');
+function pointAt(e){
+  const rect=traceGraph.getBoundingClientRect();
+  inspectSignal(Math.round(59*(e.clientX-rect.left)/rect.width));
+}
+traceGraph.onpointerdown=pointAt;
+traceGraph.onpointermove=e=>{if(e.pointerType==='mouse'||e.buttons)pointAt(e)};
+traceGraph.onpointerleave=e=>{if(e.pointerType==='mouse')inspectSignal(null)};
+traceGraph.onblur=()=>inspectSignal(null);
+traceGraph.onkeydown=e=>{
+  const i=cursor??59;
+  const steps={ArrowLeft:i-1,ArrowDown:i-1,ArrowRight:i+1,ArrowUp:i+1,Home:0,End:59,Escape:null};
+  if(Object.hasOwn(steps,e.key)){e.preventDefault();inspectSignal(steps[e.key])}
+};
+function radioPanel(data){
+  const samples=data.signal||[], values=samples.filter(Number.isFinite);
+  const current=samples[samples.length-1], valid=Number.isFinite(current);
+  $('rating').textContent=valid?data.quality+' signal':'Waiting for signal';
+  $('radioLevel').textContent=valid?current:'—';
+  const low=Math.min(...values), high=Math.max(...values);
+  const span=Math.max(16,high-low), mid=(high+low)/2;
+  let path='',pen='M';
+  samples.forEach((v,i)=>{
+    if(!Number.isFinite(v)){pen='M';return}
+    const y=44-Math.round(76*(v-mid)/span);
+    path+=pen+(6*i)+' '+y;
+    if(pen==='M' && !Number.isFinite(samples[i+1]))path+='h.01';
+    pen='L';
+    if(i===59)$('traceEnd').setAttribute('cy',y);
+  });
+  $('traceLine').setAttribute('d',path);
+  $('traceEnd').setAttribute('visibility',valid?'visible':'hidden');
+  const legend=$('traceLegend');
+  legend.replaceChildren();
+  const avg=values.length?Math.round(values.reduce((total,v)=>total+v,0)/values.length):0;
+  const labels=values.length?['Low '+low,'Avg '+avg,'High '+high+' dBm']:['Collecting samples…'];
+  for(const label of labels){
+    const el=document.createElement('span');
+    el.textContent=label;
+    legend.append(el);
+  }
+  inspectSignal(cursor);
+}
+$('networkLink').onclick=()=>{
+  document.querySelector('[data-tab=radio]').click();
+  $('radio').scrollIntoView({block:'start'});
+};
+for(const btn of document.querySelectorAll('.secret button')){
+  const input=btn.previousElementSibling;
+  btn.onclick=()=>{
+    const show=input.type==='password';
+    input.type=show?'text':'password';
+    btn.textContent=show?'Hide':'Show';
+    btn.setAttribute('aria-label',(show?'Hide':'Show')+' Wi-Fi password');
+  };
+}
+
+function stateOfApps(data){
+  latest=data;
+  radioPanel(data);
+  themeState(data);
+  progressStart=performance.now();
+  const activeName=names[data.active]||'Display';
+  $('current').textContent=data.standby?'Display in standby':'On screen · '+activeName;
+  $('caption').textContent=data.standby?'Standby':activeName;
+  $('power').textContent=data.standby?'Wake':'Standby';
+  $('hold').textContent=data.active==='notify'?'Dismiss':data.trial>=0?'Stop':data.held||data.preview?'Resume':'Pause';
+  $('auto').setAttribute('aria-pressed',!data.override);
+  if(!levelDraft){
+    $('level').value=data.override||data.brightness;
+    $('levelValue').textContent=$('level').value;
+  }
+  $('queue').textContent=data.queued+' queued';
+  for(const name of ['mqtt','weather'])$(name).textContent=data[name];
+  $('watchToggle').textContent=data.watchRunning?'Stop':data.watchMs?'Resume':'Start';
+  $('watchReset').hidden=data.watchRunning||!data.watchMs;
+  $('watchSplit').hidden=!data.watchRunning;
+  $('watchLap').textContent=data.laps?'Lap '+data.laps+' · '+showElapsed(data.lapMs):'No laps yet';
+  $('minutes').disabled=$('beginFocus').hidden=!!data.focusMs;
+  $('pauseFocus').hidden=$('cancelFocus').hidden=!data.focusMs;
+  $('pauseFocus').textContent=data.focusPaused?'Resume':'Pause';
+  for(const row of $('order').children){
+    const id=row.dataset.id, active=data.screen===id;
+    const off=!row.querySelector('[role=switch]').checked;
+    row.classList.toggle('excluded',off);
+    row.querySelector('small').textContent=off?'Off rotation':!data.apps[id]?((id==='focus'||id==='stopwatch')?'Idle':'Waiting for data'):active?(data.held?'Held':'Selected'):'Ready';
+    row.classList.toggle('playing',active);
+    row.querySelector('.pin').textContent=active&&data.held?'Unpin':'Pin';
+  }
+  playhead();
+}
+$('watchToggle').onclick=()=>command(latest.watchRunning?'watchStop':'watchStart');
+let cityNames=[],citySlots=[],locations,slotIndex,choice,searchId=0;
+const foldCity=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const vfdName=s=>s.normalize('NFKD').replace(/[^ -~]/g,'').trim().slice(0,12).trim();
+function drawCities(){
+  $('cityChoices').replaceChildren();
+  citySlots.forEach(({zone,label},i)=>{
+    const btn=document.createElement('button'),pos=document.createElement('small'),name=document.createElement('span');
+    btn.type='button';
+    pos.textContent='0'+(i+1);
+    name.textContent=label||cityNames[zone];
+    btn.append(pos,name);
+    btn.setAttribute('aria-label','Change clock '+(i+1)+', '+name.textContent);
+    btn.onclick=()=>openCity(i);
+    $('cityChoices').append(btn);
+  });
+}
+function setupExtras(d){
+  cityNames=d.cities;
+  citySlots=d.zones.map((zone,i)=>({zone,label:d.zoneLabels?.[i]||''}));
+  drawCities();
+  fillEvent(d);
+}
+function pickCity(zone,label){
+  choice=zone;
+  $('cityLabel').value=label||vfdName(cityNames[zone]);
+  $('zoneInfo').textContent=locations[zone][0].replaceAll('_',' ')+' · '+locations[zone][1];
+  $('cityUse').disabled=false;
+}
+async function openCity(i){
+  slotIndex=i;
+  $('cityTitle').textContent='Clock '+(i+1)+' of 4';
+  $('cityQuery').value='';
+  $('cityList').replaceChildren();
+  $('cityLabel').value='';
+  $('zoneInfo').textContent='';
+  $('cityUse').disabled=$('worldSearch').disabled=true;
+  message('cityStatus','Loading locations…');
+  $('cityDialog').showModal();
+  try{
+    locations??=await api('locations');
+    if(locations.length!==cityNames.length)throw Error();
+    pickCity(citySlots[i].zone,citySlots[i].label);
+    localCities();
+  }catch{
+    locations=null;
+    message('cityStatus','Could not load locations. Close and reopen to retry.',true);
+  }
+}
+function listCities(items,online=false){
+  const list=$('cityList');
+  list.replaceChildren();
+  for(const {zone,name,detail} of items){
+    const b=document.createElement('button'),sub=document.createElement('small');
+    b.type='button';
+    sub.textContent=detail;
+    b.append(name,sub);
+    b.onclick=()=>{
+      pickCity(zone,vfdName(name));
+      for(const row of list.children)row.setAttribute('aria-pressed',row===b);
+    };
+    list.append(b);
+  }
+  list.scrollTop=0;
+  message('cityStatus',items.length?items.length+(online?' online result':' built-in location')+(items.length===1?'':'s'):
+    online?'No matching towns. Try adding a country.':'No built-in matches. Try an online search or choose a nearby time zone.');
+}
+function localCities(){
+  ++searchId;
+  if(!locations)return;
+  const query=$('cityQuery').value.trim(),q=foldCity(query);
+  $('worldSearch').disabled=query.length<2;
+  const items=[];
+  locations.forEach(([tz,country,cc],zone)=>{
+    const name=cityNames[zone];
+    const key=foldCity(name);
+    if(q && ![key,foldCity(country),foldCity(tz)].some(s=>s.includes(q)) && q!==cc.toLowerCase())return;
+    items.push({zone,name,detail:country,rank:key===q?0:key.startsWith(q)?1:2});
+  });
+  items.sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name));
+  listCities(items);
+}
+$('cityQuery').oninput=localCities;
+$('cityQuery').onkeydown=e=>{
+  if(e.key==='Enter'){e.preventDefault();$('cityList').firstElementChild?.click()}
+};
+$('worldSearch').onclick=async()=>{
+  const id=++searchId;
+  const query=$('cityQuery').value.trim();
+  $('worldSearch').disabled=true;
+  message('cityStatus','Searching Open-Meteo…');
+  try{
+    const url='https://geocoding-api.open-meteo.com/v1/search?count=20&language=en&name='+encodeURIComponent(query);
+    const response=await fetch(url,{referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error();
+    const {results=[]}=await response.json();
+    if(id!==searchId)return;
+    const items=[];
+    for(const place of results){
+      if(!place.timezone||!place.name)continue;
+      let zone=locations.findIndex(([tz],i)=>tz===place.timezone&&cityNames[i]===place.name);
+      if(zone<0)zone=locations.findIndex(([tz])=>tz===place.timezone);
+      if(zone<0){
+        try{
+          const normal=tz=>new Intl.DateTimeFormat('en',{timeZone:tz}).resolvedOptions().timeZone;
+          const alias=normal(place.timezone);
+          zone=locations.findIndex(([tz])=>{try{return normal(tz)===alias}catch{return false}});
+        }catch{continue}
+      }
+      if(zone>=0)items.push({zone,name:place.name,detail:[place.admin1,place.country].filter(Boolean).join(', ')});
+    }
+    listCities(items,true);
+  }catch{
+    if(id===searchId)message('cityStatus','Online search unavailable. Choose a built-in time zone and edit the label.',true);
+  }finally{if(id===searchId)$('worldSearch').disabled=false}
+};
+$('cityDialog').onclose=()=>++searchId;
+$('cityCancel').onclick=()=>$('cityDialog').close();
+$('cityUse').onclick=()=>{
+  const name=$('cityLabel').value.trim();
+  if(!/^[ -~]{1,12}$/.test(name))return message('cityStatus','Use 1–12 plain English letters, digits or punctuation.',true);
+  const label=name===vfdName(cityNames[choice])?'':name;
+  if(citySlots.some((c,i)=>i!==slotIndex&&c.zone===choice&&c.label===label))
+    return message('cityStatus','That clock is already selected. Choose another city or label.',true);
+  citySlots[slotIndex]={zone:choice,label};
+  drawCities();
+  $('cityDialog').close();
+  $('cityChoices').children[slotIndex].focus();
+  message('citySaved','Unsaved changes');
+};
+function fillEvent(d){
+  $('eventName').value=d.target?d.event:'New Year';
+  const date=new Date(d.target*1000);
+  $('eventTime').value=d.target?new Date(date-date.getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+  $('eventZone').textContent=(d.target?'':'Counting down to the next local New Year. ')+
+    'Enter times in '+Intl.DateTimeFormat().resolvedOptions().timeZone+'. The display uses its own time zone.';
+}
+$('worldForm').onsubmit=e=>{
+  e.preventDefault();
+  change('config',{zones:citySlots.map(c=>c.zone),zoneLabels:citySlots.map(c=>c.label)},'worldForm');
+};
+$('eventForm').onsubmit=e=>{
+  e.preventDefault();
+  const event=$('eventName').value.trim(), date=new Date($('eventTime').value);
+  if(!event||!Number.isFinite(+date))return notice('Choose an event and date.',true);
+  const target=Math.floor(+date/1000);
+  change('config',{target,event},'eventForm');
+};
+$('newYear').onclick=()=>change('config',{target:0,event:'New Year'},'eventForm');
+$('session').onsubmit=e=>{e.preventDefault();command('focusStart',{value:+$('minutes').value})};
+$('pauseFocus').onclick=()=>command(latest.focusPaused?'focusResume':'focusPause');
+$('cancelFocus').onclick=()=>command('focusCancel');
+$('power').onclick=()=>command(latest.standby?'wake':'standby');
+$('hold').onclick=()=>latest.active==='notify'?change('show',{app:'dismiss'}):latest.trial>=0?command('endTrial'):command(latest.held||latest.preview?'resume':'hold');
+$('level').oninput=e=>{levelDraft=true;$('levelValue').textContent=e.target.value};
+$('level').onchange=e=>{levelDraft=false;command('brightness',{value:+e.target.value})};
+$('auto').onclick=()=>command('brightness',{value:0});
+for(const el of document.querySelectorAll('[data-action]'))el.onclick=()=>command(el.dataset.action);
+$('timeDefault').onclick=()=>change('config',{timeDefaults:true},'timeForm');
+const fields={
+  home:['title','value','detail?'],
+  media:['title','artist?','position:86400','duration:86400','playing!'],
+  network:['clients:99999','online!','traffic?'],
+  weather:['temperature:150','condition','rain:100','code:99'],
+  energy:['solar:999999','load:999999','battery:100'],
+  server:['name?','cpu:100','ram:100','disk:100','temperature?:200','docker?']
+};
+const labels={position:'Position (s)',duration:'Duration (s, 0 for live)',temperature:'Temperature (°C)',rain:'Rain chance (%)',code:'Weather code (WMO)',solar:'Solar (W)',load:'Load (W)',battery:'Battery (%)',cpu:'CPU (%)',ram:'RAM (%)',disk:'Disk (%)',docker:'Docker status'};
+for(const id in fields)$('feedApp').add(new Option(names[id],id));
+$('feedApp').onchange=()=>{
+  const id=$('feedApp').value;
+  $('topic').textContent=id;
+  $('feedFields').replaceChildren();
+  for(const field of fields[id]){
+    const [spec,max]=field.split(':'), name=spec.replace(/[!?]/g,'');
+    const label=document.createElement('label'), input=document.createElement('input');
+    input.name=name;
+    label.textContent=labels[name]||name[0].toUpperCase()+name.slice(1);
+    if(spec.includes('!')){
+      input.type='checkbox';input.checked=true;label.prepend(input);
+    }else{
+      input.required=!spec.includes('?');input.maxLength=63;
+      if(max){
+        input.type='number';input.min=id==='weather'&&name==='temperature'?-150:0;input.max=max;
+        if(name==='temperature')input.step='0.1';
+      }
+      label.append(input);
+    }
+    $('feedFields').append(label);
+  }
+};
+$('feedApp').onchange();
+$('manualFeed').onsubmit=e=>{
+  e.preventDefault();
+  const d={app:$('feedApp').value};
+  for(const el of e.target.elements){
+    if(!el.name||!el.value)continue;
+    d[el.name]=el.type==='checkbox'?el.checked:el.type==='number'?+el.value:el.value;
+  }
+  change('feed',d);
+};
+$('clearFeed').onclick=()=>change('feed',{app:$('feedApp').value,clear:true});
+const themeNames=['Classic','Cassette','Station','Flip','Dot matrix','Alpine'];
+const visualNames=['Spectrum','Pulse','Scope','Halo','Ridgelines','Text only'];
+const galleryNames=app=>app==='media'?visualNames:themeNames;
+const samples={};
+function drawPixels(c,raw){
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,768,150);
+  ctx.fillStyle='#80ffdc';
+  for(let x=0;x<256;x++)for(let y=0;y<50;y++)
+    if(raw[(y>>3)*256+x]&(1<<(y&7)))ctx.fillRect(x*3,y*3,2.65,2.65);
+}
+function themeState(d){
+  $('themeLink').textContent=themeNames[d.face]+' · Change theme';
+  $('visualLink').textContent='Now playing visualiser · '+visualNames[d.visualiser];
+  const app=$('sampleApp').value;
+  const available=app==='forecast'?d.outlook:d.apps[app];
+  const showing=d.trialForecast?'forecast':d.screen;
+  $('themeStatus').textContent=d.trial>=0?'Trying '+galleryNames(showing)[d.trial]+' · '+(d.trialForecast?'Five-day forecast':names[d.screen]):d.standby?'Wake the display to try a theme.':!available?'Waiting for live readings. Gallery shows sample data.':'';
+  $('stopTrial').hidden=!(d.trial>=0);
+  [...$('gallery').children].forEach((tile,i)=>{
+    const [preview,save]=tile.querySelectorAll('button');
+    const current=(app==='media'?d.visualiser:d.face)===i, trying=d.trial===i&&showing===app;
+    tile.classList.toggle('chosen',current);
+    save.textContent=current?'Saved':'Apply';
+    save.disabled=current;
+    preview.textContent=trying?'Stop':'Try 20s';
+    preview.disabled=d.standby||!available;
+    preview.setAttribute('aria-pressed',trying);
+  });
+}
+function makeGallery(){
+  themeNames.forEach((name,i)=>{
+    const tile=document.createElement('article');
+    tile.innerHTML='<canvas width="768" height="150" role="img"></canvas><div class="row"><h3>'+name+'</h3><button>Try 20s</button><button>Apply</button></div>';
+    const [preview,save]=tile.querySelectorAll('button');
+    preview.onclick=()=>preview.getAttribute('aria-pressed')==='true'?command('endTrial'):command('tryTheme',{app:$('sampleApp').value,value:i});
+    save.onclick=()=>change('config',$('sampleApp').value==='media'?{visualiser:i}:{face:i});
+    tile.setAttribute('aria-label',name);
+    $('gallery').append(tile);
+  });
+}
+async function loadGallery(){
+  const app=$('sampleApp').value;
+  const media=app==='media', labels=galleryNames(app);
+  $('galleryHeading').textContent=media?'Visualisers':'Theme gallery';
+  $('themeHelp').hidden=media;
+  $('visualHelp').hidden=!media;
+  [...$('gallery').children].forEach((tile,i)=>{
+    tile.querySelector('h3').textContent=labels[i];
+    tile.setAttribute('aria-label',labels[i]);
+  });
+  if(latest)themeState(latest);
+  $('sampleError').hidden=true;
+  $('gallery').hidden=true;
+  $('loading').hidden=false;
+  try{
+    if(!samples[app]){
+      const bytes=new Uint8Array(await api('themes?app='+app));
+      if(bytes.length!==1792*themeNames.length)throw Error('Reload the dashboard to get the new themes.');
+      samples[app]=bytes;
+    }
+    if(app!==$('sampleApp').value)return;
+    $('gallery').querySelectorAll('canvas').forEach((c,i)=>{
+      drawPixels(c,samples[app].subarray(i*1792,(i+1)*1792));
+      c.setAttribute('aria-label',labels[i]+' · '+$('sampleApp').selectedOptions[0].textContent+' example');
+    });
+    $('gallery').hidden=false;
+  }catch(e){
+    if(app===$('sampleApp').value){notice(e.message,true);$('sampleError').hidden=false}
+  }finally{if(app===$('sampleApp').value)$('loading').hidden=true}
+}
+makeGallery();
+$('sampleApp').onchange=$('sampleError').onclick=loadGallery;
+function openGallery(app){
+  $('sampleApp').value=app;
+  document.querySelector('[data-tab=themes]').click();
+  $('sampleApp').focus();
+}
+$('themeLink').onclick=()=>openGallery('clock');
+$('visualLink').onclick=()=>openGallery('media');
+async function mirror(){
+  const raw=new Uint8Array(await api('frame'));
+  if(raw.length!==1792)return;
+  const c=$('pixels');
+  drawPixels(c,raw);
+  c.hidden=false;
+  c.setAttribute('aria-label',$('current').textContent);
+}
+function fill(form,d){
+  for(const el of $(form).elements){
+    if(el.name in d){
+      if(el.type==='checkbox')el.checked=d[el.name];
+      else el.value=d[el.name];
+    }
+  }
+  if(form==='broker'){
+    const pass=$(form).elements.password;
+    pass.value='';
+    pass.placeholder=d.hasPassword?'Saved · leave blank to keep':'Broker password';
+  }
+}
+function rotationSummary(edited=true){
+  const on=$('order').querySelectorAll('[role=switch]:checked').length;
+  $('count').textContent=on+' of '+$('order').childElementCount+' enabled';
+  $('draft').textContent=edited?'Unsaved changes':'';
+}
+$('order').oninput=()=>rotationSummary();
+function rotation(d){
+  $('order').replaceChildren();
+  for(const id of d.order){
+    const row=document.createElement('div');
+    row.dataset.id=id;
+    const name=names[id];
+    row.innerHTML=`<label><input type="checkbox" role="switch" aria-label="Include ${name} in rotation"><span>${name}<small></small></span></label>
+      <div class="move"><button type="button" aria-label="Move ${name} up">↑</button><button type="button" aria-label="Move ${name} down">↓</button></div>
+      <input type="number" aria-label="${name} seconds" required min="3" max="180" value="${d.seconds[id]}">
+      <button type="button" class="show">Show</button><button type="button" class="pin">Pin</button>`;
+    const toggle=row.querySelector('[role=switch]');
+    toggle.checked=!d.disabled.includes(id);
+    toggle.onchange=()=>{
+      row.classList.toggle('excluded',!toggle.checked);
+      row.querySelector('small').textContent=toggle.checked?(latest?.apps[id]?'Ready':(id==='focus'||id==='stopwatch')?'Idle':'Waiting for data'):'Off rotation';
+    };
+    const [up,down,show,pin]=row.querySelectorAll('button');
+    up.onclick=()=>{if(row.previousElementSibling){$('order').insertBefore(row,row.previousElementSibling);up.focus();rotationSummary()}};
+    down.onclick=()=>{if(row.nextElementSibling){row.nextElementSibling.after(row);down.focus();rotationSummary()}};
+    show.onclick=()=>change('show',{app:id});
+    pin.onclick=()=>command(latest.held&&latest.screen===id?'resume':'hold',{app:id});
+    $('order').append(row);
+  }
+  rotationSummary(false);
+  filterRows();
+}
+async function loadConsole(){
+  const config=await api('config');
+  rotation(config);
+  setupExtras(config);
+  document.body.classList.toggle('noMotion',!config.animate);
+  for(const id of ['appearance','broker','forecast','policy','timeForm'])fill(id,config);
+  $('controls').hidden=$('remote').hidden=false;
+  ready=true;
+  if(location.hash==='#visualisers')$('visualLink').click();
+  if(location.hash==='#themes')$('themeLink').click();
+  if(location.hash==='#world')openWorld();
+  if(location.hash==='#tools')document.querySelector('[data-tab=desk]').click();
+  if(location.hash==='#wifi')$('networkLink').click();
+}
+let tasks=Promise.resolve();
+function change(path,body,form){
+  tasks=tasks.then(async()=>{
+    if(busy||!ready)return;
+    pending=true;
+    try{
+      const response=await api(path,body);
+      if(path==='config'){
+        if(form==='appearance')document.body.classList.toggle('noMotion',!body.animate);
+        if(form==='worldForm' && body.zones.every((z,i)=>z===citySlots[i].zone&&body.zoneLabels[i]===citySlots[i].label))message('citySaved','Saved');
+        if(form==='eventForm')fillEvent(body);
+        else if(form==='rotation'){
+          if(JSON.stringify(readRotation())===JSON.stringify(body))rotationSummary(false);
+        } else if(form==='broker'||form==='timeForm')fill(form,await api('config'));
+      }
+      if(path==='feed'&&!body.clear)await api('show',{app:body.app});
+      const feedback={tryTheme:'Preview started on the VFD.',endTrial:'Preview stopped.',sync:'Time sync requested.',refresh:'Forecast refresh requested.',reconnect:'Reconnecting to MQTT.',clearAlerts:'Alerts cleared.'};
+      notice(path==='control'?(feedback[body.action]||''):!body||path==='show'?'':response);
+      stateOfApps(await api('apps'));
+      await mirror();
+    }catch(e){notice(e.message,true)}
+    finally{pending=false}
+  });
+  return tasks;
+}
+$('env').onclick=()=>change('config',{defaults:true},'broker');
+function readRotation(){
+  const order=[],seconds={},disabled=[];
+  for(const row of $('order').children){
+    const id=row.dataset.id;
+    order.push(id);
+    seconds[id]=+row.querySelector('input[type=number]').value;
+    if(!row.querySelector('[role=switch]').checked)disabled.push(id);
+  }
+  return {order,seconds,disabled};
+}
+$('rotation').onsubmit=e=>{
+  e.preventDefault();
+  const d=readRotation();
+  if(d.order.length===d.disabled.length)return notice('Keep at least one screen enabled.',true);
+  change('config',d,'rotation');
+};
+for(const form of ['appearance','policy','forecast','broker','notify','timeForm']){
+  $(form).onsubmit=e=>{
+    e.preventDefault();
+    const d={};
+    for(const el of e.target.elements){
+      if(!el.name||(el.name==='password'&&!el.value))continue;
+      d[el.name]=el.type==='checkbox'?el.checked:el.type==='number'||el.name==='weatherView'?+el.value:el.value;
+    }
+    change(form==='notify'?'notify':'config',d,form);
+  };
+}
+const toolHelp={
+ note:'Leave up to three lines on the display. Use plain ASCII text.',
+ list:'Check off three tasks and update the panel as you go. Use plain ASCII text.',
+ tally:'Count anything with single steps or jumps of ten.',
+ score:'Keep a running score for two players. Home is on the left.',
+ rounds:'Alternate work and rest periods. The last round ends after work.',
+ beat:'A silent four-beat visual guide. The first beat starts when you apply.',
+ kitchen:'Run up to three independent timers. Starting a timer replaces the selected slot.',
+ convert:'Convert a measurement and send both values to the display.',
+ meeting:'Compare one meeting across the four cities configured under Screens.',
+ dry:'Compare the five two-hour windows in the next six full hours. Lower rain risk wins.',
+ shift:'Track a daily shift using the Pico clock. Overnight shifts are supported.',
+ week:'See your ISO week number and the dates from Monday to Sunday.',
+ epoch:'Check UTC against Unix time in decimal, hexadecimal and binary.',
+ link:'Inspect the one-minute signal distribution and range in dBm.'
+};
+const unitPairs=[['km','mi',1/1.609344],['km/h','mph',1/1.609344],['cm','in',1/2.54],['kg','lb',1/0.45359237],['C','F',1.8,32],['L','US gal',1/3.785411784]];
+const conversions=unitPairs.flatMap(([a,b,m,c=0])=>[[a,b,m,c],[b,a,1/m,-c/m]]);
+for(const [a,b] of conversions)$('units').add(new Option(a+' → '+b));
+for(const id in toolHelp)$('instrument').add(new Option(names[id],id));
+const toolKey=()=>$('instrument').value;
+function converted(){
+  const [a,b,m,c]=conversions[$('units').selectedIndex],q=+$('quantity').value;
+  return {source:+q.toPrecision(8)+' '+a,result:+(q*m+c).toPrecision(8)+' '+b};
+}
+function convertedLabel(){
+  const v=converted();
+  $('toolReadout').textContent=v.source+' → '+v.result;
+}
+$('quantity').oninput=$('units').onchange=convertedLabel;
+function deskTime(m){return [Math.floor(m/60),m%60].map(x=>String(x).padStart(2,'0')).join(':')}
+async function openDesk(){
+  const app=toolKey(), field=$('toolForm');
+  $('toolHelp').textContent=toolHelp[app];
+  $('toolReadout').textContent='';
+  for(const panel of field.querySelectorAll('[data-tool]')){
+    panel.hidden=panel.dataset.tool!==app;
+    for(const input of panel.querySelectorAll('input,select'))input.disabled=panel.hidden;
+  }
+  const immediate=['tally','score'].includes(app), timed=['kitchen','rounds','beat'].includes(app);
+  $('toolApply').hidden=immediate;
+  $('toolApply').textContent=timed?'Start and pin':app==='convert'?'Convert and pin':'Pin to VFD';
+  $('toolClear').hidden=['shift','epoch','dry','week','link'].includes(app);
+  $('toolClear').textContent=immediate?'Reset':app==='kitchen'?'Stop selected':timed?'Stop':'Clear';
+  field.inert=true;
+  try{
+    const d=await api('desk');
+    if(app!==toolKey())return;
+    for(let i=0;i<3;i++){
+      $('note'+i).value=d.note[i];$('item'+i).value=d.list[i];$('check'+i).checked=!!(d.checks&(1<<i));
+    }
+    $('workSec').value=d.work;$('restSec').value=d.rest;$('roundCount').value=d.rounds;$('bpm').value=d.bpm||100;
+    $('shiftFrom').value=deskTime(d.from);$('shiftTo').value=deskTime(d.to);
+    const stamp=new Date(d.meeting?d.meeting*1000:Date.now()+3600000);
+    $('meetTime').value=new Date(stamp.getTime()-stamp.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    if(app==='convert')convertedLabel();
+    else $('toolReadout').textContent=({tally:d.count,score:d.home+' – '+d.away,beat:d.bpm?d.bpm+' BPM':'',
+      kitchen:d.left.slice(0,3).map((s,i)=>'ABC'[i]+' '+(s?showElapsed(s*1000).split('.')[0]:'—')).join('   ')})[app]??'';
+    field.inert=false;
+  }catch(e){notice(e.message,true)}
+}
+$('instrument').onchange=openDesk;
+async function deskSet(payload){
+  const app=toolKey();
+  await change('desk',{app,...payload});
+  if(!payload.clear && app===toolKey() && ['tally','score','beat','kitchen'].includes(app))await openDesk();
+}
+for(const btn of $('toolForm').querySelectorAll('[data-add]'))
+  btn.onclick=()=>deskSet({delta:+btn.dataset.add,side:+(btn.dataset.side||0)});
+$('toolResume').onclick=()=>command('resume');
+$('toolClear').onclick=async()=>{
+  const app=toolKey();
+  await deskSet({clear:true,slot:$('slot').selectedIndex});
+  if(app===toolKey())openDesk();
+};
+$('toolForm').onsubmit=e=>{
+  e.preventDefault();
+  const app=toolKey(),n=id=>+$(id).value,minutes=id=>nTime($(id).value);
+  function nTime(text){const [h,m]=text.split(':').map(Number);return h*60+m}
+  const data={};
+  if(app==='note'||app==='list'){
+    data.lines=[0,1,2].map(i=>$(app==='note'?'note'+i:'item'+i).value.trim());
+    if(!data.lines[0])return notice('Fill in the first line.',true);
+    data.checks=[0,1,2].reduce((v,i)=>v|($('check'+i).checked<<i),0);
+  }else if(app==='rounds')Object.assign(data,{work:n('workSec'),rest:n('restSec'),rounds:n('roundCount')});
+  else if(app==='beat')data.bpm=n('bpm');
+  else if(app==='kitchen')Object.assign(data,{slot:$('slot').selectedIndex,seconds:n('timerMin')*60+n('timerSec')});
+  else if(app==='meeting')data.stamp=Math.floor(new Date($('meetTime').value).getTime()/1000);
+  else if(app==='convert')Object.assign(data,converted());
+  else if(app==='shift')Object.assign(data,{from:minutes('shiftFrom'),to:minutes('shiftTo')});
+  else return command('hold',{app});
+  deskSet(data);
+};
+function filterRows(){
+  const query=$('screenSearch').value.trim().toLowerCase();
+  let count=0;
+  for(const row of $('order').children){
+    row.hidden=!names[row.dataset.id].toLowerCase().includes(query);
+    row.querySelector('.move').hidden=!!query;
+    if(!row.hidden)count++;
+  }
+  $('matches').textContent=query?count+' matches · Clear search to reorder':'';
+}
+$('screenSearch').oninput=filterRows;
+$('screenSearch').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+
+function openWorld(){
+  document.querySelector('[data-tab=screens]').click();
+  $('worldForm').scrollIntoView({block:'center'});
+}
+window.addEventListener('hashchange',()=>{if(ready&&location.hash==='#world')openWorld()});
+const tabs=document.querySelectorAll('[data-tab]');
+for(const button of tabs)button.onclick=()=>{
+  for(const tab of tabs){
+    tab.setAttribute('aria-pressed',tab===button);
+    $(tab.dataset.tab).hidden=tab!==button;
+  }
+  message('feedback','');
+  if(button.dataset.tab==='desk')openDesk();
+  if(button.dataset.tab==='themes'){
+    loadGallery();
+  }
+  if(button.dataset.tab!=='radio')inspectSignal(null);
+};
+for(const button of document.querySelectorAll('[data-show]'))button.onclick=()=>change('show',{app:button.dataset.show});
+async function refresh(){
+  if(busy) return;
+  if(pending){timer=setTimeout(refresh,1000);return}
+  try{
+    const response=await fetch('/api/status',{cache:'no-store'});
+    if(!response.ok) throw Error();
+    const d=await response.json();
+    $('state').textContent=d.portal?'Setup mode':'Online';
+    $('state').classList.add('live');
+    $('dashboard').hidden=d.portal;
+    $('setup').hidden=!d.portal;
+    if(d.portal) return;
+    $('ip').textContent=$('radioIp').textContent=d.ip;
+    const host=d.mdns?'vfdash.local':d.ip;
+    $('deviceAddress').textContent=host;
+    $('deviceAddress').href='http://'+host+'/';
+    $('date').textContent=d.date;
+    $('ntp').textContent=d.synced?'NTP SYNCED':'NTP PENDING';
+    $('signal').textContent=d.rssi<0?d.rssi+' dBm':'—';
+    $('ram').textContent=Math.floor(d.heap/1024)+' KiB';
+    $('up').textContent=Math.floor(d.uptime/3600)+'h '+Math.floor(d.uptime/60)%60+'m '+d.uptime%60+'s';
+    bootId=d.boot;
+    $('build').textContent='Build '+d.build;
+    if(d.otaResult==='mismatch' && !$('result').textContent)
+      message('result','Installed flash check failed. Check the device log.',true);
+    capacity=d.ota;
+    $('space').textContent=capacity?'Signed .ota files up to '+Math.floor(capacity/1024)+' KiB. Keep power connected during installation.':'No staging space available. Check the device log.';
+    $('install').disabled=!capacity;
+    if(!ready)await loadConsole();
+    if(!busy&&!pending){
+      stateOfApps(await api('apps'));
+      if(!document.hidden)await mirror();
+    }
+    if(busy)return;
+    const logs=await fetch('/api/logs',{cache:'no-store'});
+    if(logs.ok) $('logs').textContent=(await logs.text()).trim().split('\n').reverse().join('\n');
+  }catch(e){
+    $('state').textContent='Reconnecting…';
+    $('state').classList.remove('live');
+  }
+  if(!busy) timer=setTimeout(refresh,document.hidden?5000:1800);
+}
+async function confirmInstall(previousBoot,restartOnly=false){
+  const start=Date.now();
+  while(Date.now()-start < 90000){
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),4000);
+    try{
+      const response=await fetch('/api/status',{cache:'no-store',signal:controller.signal});
+      if(!response.ok) continue;
+      const status=await response.json();
+      if(!status.boot || status.boot===previousBoot) continue;
+      if(restartOnly){location.reload();return}
+      if(status.otaResult==='verified'){
+        message('result','Installed build '+status.build+'. Flash verified. Reloading…');
+        $('state').textContent='Verified';
+        setTimeout(()=>location.reload(),3000);
+        return;
+      }
+      message('result','Pico restarted without a successful flash check. Check the device log.',true);
+      break;
+    }catch(e){ /* Expected while the board reboots. */ }
+    finally{ clearTimeout(timeout); }
+  }
+  if(Date.now()-start>=90000) message(restartOnly?'restarting':'result','Restart unconfirmed. Check the VFD before retrying.',true);
+  busy=false;
+  document.querySelectorAll('button').forEach(b=>b.disabled=false);
+  refresh();
+}
+function post(path,body,id){
+  if(busy) return;
+  if(pending)return message(id,'Wait for the current change to finish.',true);
+  busy=true;clearTimeout(timer);
+  const req=new XMLHttpRequest();
+  req.open('POST','/api/'+path);
+  req.timeout=120000;
+  if(path==='wifi'&&!$('setup').hidden)req.setRequestHeader('X-VFDash','setup');
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  if(path==='update'){
+    req.setRequestHeader('X-VFDash-Size',String(body.get('package').size));
+    $('progress').value=0;
+    $('progress').hidden=false;
+    req.upload.onprogress=e=>{
+      if(!e.lengthComputable) return;
+      const pct=Math.floor(e.loaded*100/e.total);
+      $('progress').value=pct;
+      message(id,pct<100?'Uploading package · '+pct+'%':'Upload sent. Waiting for signature verification…');
+    };
+  }
+  message(id,path==='update'?'Uploading and verifying…':'Saving…');
+  req.onloadend=()=>{
+    const ok=req.status===200;
+    message(id,req.responseText||'Connection lost. Check the VFD before retrying.',!ok);
+    $('progress').hidden=true;
+    if(ok){
+      $('wifi').reset();$('station').reset();
+      $('state').textContent=path==='setup'?'Starting setup':'Restarting';
+      $('state').classList.remove('live');
+      if(path==='update'||path==='restart') confirmInstall(bootId,path==='restart');
+    } else {
+      busy=false;
+      document.querySelectorAll('button').forEach(b=>b.disabled=false);
+      timer=setTimeout(refresh,2000);
+    }
+  };
+  req.send(body);
+}
+$('update').onsubmit=e=>{
+  e.preventDefault();
+  const file=e.target.elements.package.files[0];
+  if(!file.name.endsWith('.ota')||file.size>capacity) return message('result','Choose a signed .ota file within the size limit.',true);
+  if(confirm('Install the signed firmware and restart? Keep power connected.'))post('update',new FormData(e.target),'result');
+};
+$('wifi').onsubmit=e=>{e.preventDefault();post('wifi',new URLSearchParams(new FormData(e.target)),'saved')};
+$('defaults').onclick=()=>{if(confirm('Restore the Wi-Fi network from the installed build and restart?'))post('wifi',new URLSearchParams({defaults:1}),'saved')};
+$('switch').onclick=()=>{if(confirm('Disconnect Wi-Fi and start the setup hotspot?'))post('setup',null,'switched')};
+$('restart').onclick=()=>{if(confirm('Restart VFDash now?'))post('restart',null,'restarting')};
+$('station').onsubmit=e=>{
+  e.preventDefault();
+  if(confirm('Switch networks and restart the Pico?'))post('wifi',new URLSearchParams(new FormData(e.target)),'switched');
+};
+$('restoreWifi').onclick=()=>{if(confirm('Restore the Wi-Fi network from the installed build and restart?'))post('wifi',new URLSearchParams({defaults:1}),'switched')};
+refresh();
+</script>
+</html>

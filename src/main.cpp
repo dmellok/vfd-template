@@ -1,104 +1,336 @@
 #include <Arduino.h>
-#include <U8g2lib.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <LEAmDNS.h>
+#include <DNSServer.h>
+#include <EEPROM.h>
+#include <Bootsel.h>
+#include "settings.h"
+#include "page.h"
+#include "display.h"
+#include "log.h"
+#include "ota.h"
+#include "app_state.h"
 
-// ============================================================================
-//  Pin map — adjust to your wiring. Defaults match the INBN0BV1287UD carrier
-//  connected to a Pico W at:
-//      FILMENT_EN -> GP2
-//      RESET      -> GP6
-//      DATA       -> GP7
-//      CS         -> GP8
-//      CLOCK      -> GP9
-//  Also: share GND between the Pico and the carrier, and power the carrier
-//  separately (USB-C or DC005, 4.5-20V, >=2A). The VFD can draw ~1.5A.
-// ============================================================================
-static constexpr uint8_t PIN_VFD_FIL_EN = 2;
-static constexpr uint8_t PIN_VFD_RESET  = 6;
-static constexpr uint8_t PIN_VFD_DATA   = 7;
-static constexpr uint8_t PIN_VFD_CS     = 8;
-static constexpr uint8_t PIN_VFD_CLK    = 9;
+namespace {
+constexpr char hostname[] = "vfdash";
+constexpr uint32_t savedTag = 0x56464431;
+struct Network {
+    uint32_t tag;
+    char ssid[33];
+    char password[64];
+};
+Network network;
+WebServer web(80);
+DNSServer dns;
+const IPAddress portalIP(192, 168, 4, 1);
+enum class Mode { Joining, Online, Portal };
+Mode mode = Mode::Joining;
+bool mdns, synced, openPortal, restarting;
+uint32_t modeStart, restartAt, lastDraw;
+String address;
+char clockText[12] = "--:--:--", dateText[24] = "Waiting for NTP";
+int signalDbm;
+char bootId[9];
+BootRows checks;
+bool savedWifi;
+uint32_t lastJoinSecond, readyAt;
+bool showingReady;
 
-// ============================================================================
-//  LSB-first software SPI byte driver.
-//  GP1287BI uses 8-bit SPI, LSB first (per datasheet). The stock u8g2
-//  software SPI byte drivers are hardcoded MSB-first, and none of the
-//  hardware-SPI pin options on the RP2040 line up with GP9 as SCK, so we
-//  bit-bang it ourselves. A minimal callback is all that's needed: u8g2
-//  handles the rest of the protocol (reset, command sequences, frame data).
-// ============================================================================
-extern "C" uint8_t vfd_byte_sw_spi_lsb(u8x8_t *u8x8, uint8_t msg,
-                                       uint8_t arg_int, void *arg_ptr) {
-    switch (msg) {
-    case U8X8_MSG_BYTE_INIT:
-        pinMode(PIN_VFD_CS,   OUTPUT);
-        pinMode(PIN_VFD_CLK,  OUTPUT);
-        pinMode(PIN_VFD_DATA, OUTPUT);
-        digitalWrite(PIN_VFD_CS,  HIGH);
-        digitalWrite(PIN_VFD_CLK, HIGH);   // SPI mode 3: clock idles high
-        break;
-
-    case U8X8_MSG_BYTE_SEND: {
-        uint8_t *data = (uint8_t *)arg_ptr;
-        while (arg_int-- > 0) {
-            uint8_t b = *data++;
-            for (uint8_t i = 0; i < 8; ++i) {
-                digitalWrite(PIN_VFD_CLK,  LOW);
-                digitalWrite(PIN_VFD_DATA, b & 1);
-                b >>= 1;
-                digitalWrite(PIN_VFD_CLK,  HIGH);
-            }
-        }
-        break;
-    }
-
-    case U8X8_MSG_BYTE_START_TRANSFER: digitalWrite(PIN_VFD_CS, LOW);  break;
-    case U8X8_MSG_BYTE_END_TRANSFER:   digitalWrite(PIN_VFD_CS, HIGH); break;
-    default: return 0;
-    }
-    return 1;
+void bootStatus(const char *current) {
+    displayBoot(config::BUILD, checks, current);
 }
 
-// ============================================================================
-//  VFD class. The library ships the GP1287AI driver — same command set as
-//  the GP1287BI — but no pre-built constructor for software SPI, so we call
-//  the setup function directly.
-// ============================================================================
-class VFD : public U8G2 {
-public:
-    VFD() {
-        u8g2_Setup_futaba_vfd_gp1287ai_256x50_f(
-            &u8g2, U8G2_R0,
-            vfd_byte_sw_spi_lsb,
-            u8x8_gpio_and_delay_arduino);
-        u8x8_SetPin_4Wire_SW_SPI(getU8x8(),
-            PIN_VFD_CLK, PIN_VFD_DATA, PIN_VFD_CS,
-            U8X8_PIN_NONE,                   // no DC pin on this chip
-            PIN_VFD_RESET);
-    }
+void checked(const char *line) {
+    memmove(checks, checks + 1, sizeof(checks) - sizeof(checks[0]));
+    snprintf(checks[3], sizeof(checks[3]), "%s", line);
+}
 
-    void powerOnInit() {
-        pinMode(PIN_VFD_FIL_EN, OUTPUT);
-        pinMode(PIN_VFD_RESET,  OUTPUT);
-        digitalWrite(PIN_VFD_RESET,  LOW);
-        digitalWrite(PIN_VFD_FIL_EN, HIGH);  // active-HIGH per datasheet
-        delay(500);                          // filament warm-up
-        digitalWrite(PIN_VFD_RESET,  HIGH);
-        delay(50);
-        begin();
-        setContrast(128);                    // 0..255 — dim or brighten to taste
-    }
-};
+void joiningStatus() {
+    uint32_t elapsed = (millis() - modeStart) / 1000;
+    if (elapsed == lastJoinSecond) return;
+    lastJoinSecond = elapsed;
+    char line[48];
+    snprintf(line, sizeof(line), "Wi-Fi + DHCP  %lus   BOOTSEL 3s: setup", (unsigned long)elapsed);
+    bootStatus(line);
+}
 
-static VFD vfd;
+void loadNetwork() {
+    EEPROM.begin(4096);
+    EEPROM.get(0, network);
+    if (network.tag != savedTag || !network.ssid[0] || network.ssid[32] || network.password[63]) {
+        network = {savedTag, "", ""};
+        strcpy(network.ssid, config::WIFI_SSID);
+        strcpy(network.password, config::WIFI_PASSWORD);
+        logEvent("WiFi  Using build defaults");
+    } else {
+        savedWifi = true;
+        logEvent("WiFi  Using saved settings");
+    }
+}
+
+void rebootSoon() {
+    restarting = true;
+    restartAt = millis() + 1200;
+}
+
+// Keep setup mode separate from LAN controls. Browser requests must originate
+// on this console. Local API clients and the firmware uploader omit Origin.
+bool lanRequest() {
+    if (mode!=Mode::Online) return false;
+    const String origin=web.header("Origin");
+    return !origin.length() || origin.equalsIgnoreCase(String("http://")+web.hostHeader());
+}
+
+void saveNetwork() {
+    if (!lanRequest() && (mode != Mode::Portal || web.header("X-VFDash") != "setup"))
+        return web.send(403, "text/plain", "Join the setup hotspot first.");
+    Network candidate{};
+    if (web.arg("defaults") != "1") {
+        String ssid = web.arg("ssid"), password = web.arg("password");
+        if (!ssid.length() || ssid.length() > 32 || password.length() > 63 ||
+            (password.length() && password.length() < 8) ||
+            strlen(ssid.c_str()) != ssid.length() || strlen(password.c_str()) != password.length())
+            return web.send(400, "text/plain", "Use a 1-32 byte network name and an 8-63 byte password, or leave the password empty for an open network.");
+        candidate.tag = savedTag;
+        ssid.toCharArray(candidate.ssid, sizeof(candidate.ssid));
+        password.toCharArray(candidate.password, sizeof(candidate.password));
+    }
+    EEPROM.put(0, candidate);
+    if (!EEPROM.commit()) return web.send(500, "text/plain", "Could not save settings.");
+    logEvent("WiFi  Settings saved, rebooting");
+    web.send(200, "text/plain", "Saved. Rejoin your Wi-Fi and open the address on the display.");
+    rebootSoon();
+}
+
+void stopStation() {
+    if (mode == Mode::Online) {
+        appsPause();
+        web.stop();
+        sntp_stop();
+        if (mdns) MDNS.end();
+        mdns = false;
+    }
+    WiFi.disconnect();
+}
+
+void startPortal() {
+    stopStation();
+    mode = Mode::Portal;
+    char name[24], pass[16];
+    snprintf(name, sizeof(name), "VFDash-%s", rp2040.getChipID() + 12);
+    snprintf(pass, sizeof(pass), "%08lx%04lx", (unsigned long)rp2040.hwrand32(),
+             (unsigned long)(rp2040.hwrand32() & 0xffff));
+    WiFi.mode(WIFI_AP);
+    WiFi.softAPConfig(portalIP, portalIP, IPAddress(255, 255, 255, 0));
+    if (!WiFi.softAP(name, pass) || !dns.start(53, "*", portalIP)) {
+        logEvent("WiFi  Setup hotspot failed, restarting");
+        rebootSoon();
+        return;
+    }
+    address = portalIP.toString();
+    web.begin();
+    modeStart = millis();
+    logEvent("WiFi  Setup hotspot %s at %s", name, address.c_str());
+    displayHotspot(name,pass);
+}
+
+void join() {
+    if (!network.ssid[0]) return startPortal();
+    mode = Mode::Joining;
+    checked(savedWifi ? "[OK] Wi-Fi profile   Saved" : "[OK] Wi-Fi profile   Build defaults");
+    bootStatus("Starting Wi-Fi radio");
+    showingReady = false;
+    WiFi.mode(WIFI_STA);
+    WiFi.setHostname(hostname);
+    WiFi.beginNoBlock(network.ssid, network.password[0] ? network.password : nullptr);
+    modeStart = millis();
+    logEvent("WiFi  Connecting");
+    lastJoinSecond = UINT32_MAX;
+    joiningStatus();
+}
+
+void online() {
+    apps::wifiTrace={};
+    mode = Mode::Online;
+    address = WiFi.localIP().toString();
+    checked((String("[OK] Wi-Fi  ") + address).c_str());
+    bootStatus("Starting HTTP and mDNS");
+    web.begin();
+    logEvent("WiFi  Online at http://%s/", address.c_str());
+    mdns = MDNS.begin(hostname);
+    if (mdns) MDNS.addService("http", "tcp", 80);
+    logEvent("mDNS  %s", mdns ? "http://vfdash.local/" : "Unavailable, use IP address");
+    checked(mdns ? "[OK] HTTP   vfdash.local" : "[!]  HTTP ready   mDNS unavailable");
+    bootStatus("Starting NTP");
+    apps::syncTime();
+    lastDraw = millis() - 1000;
+}
+
+void refreshClock() {
+    time_t now = time(nullptr);
+    bool valid = now >= 1704067200;
+    signalDbm = WiFi.RSSI();
+    apps::wifiTrace.sample(time_us_64()/1000000,signalDbm);
+    if (!valid) {
+        if (millis() - modeStart < 30000) bootStatus("Waiting for NTP");
+        return;
+    }
+    struct tm local;
+    localtime_r(&now, &local);
+    strftime(clockText, sizeof(clockText), "%H:%M:%S", &local);
+    strftime(dateText, sizeof(dateText), "%a %d %b", &local);
+    if (!synced) {
+        synced = true;
+        logEvent("NTP  Synced at %s %s", dateText, clockText);
+        checked((String("[OK] NTP    ") + clockText + "  " + dateText).c_str());
+        bootStatus("Ready");
+        readyAt = millis();
+        showingReady = true;
+        return;
+    }
+    if (showingReady && millis() - readyAt < 1800) return;
+    showingReady = false;
+
+}
+
+void statusResponse() {
+    char body[512];
+    snprintf(body, sizeof(body),
+        R"({"build":"%s","boot":"%s","otaResult":"%s","portal":%s,"ip":"%s","rssi":%d,"uptime":%lu,"heap":%d,"ota":%u,"synced":%s,"clock":"%s","date":"%s","mdns":%s})",
+        config::BUILD, bootId, otaBootResult(), mode == Mode::Portal ? "true" : "false", address.c_str(), signalDbm,
+        (unsigned long)(time_us_64() / 1000000), rp2040.getFreeHeap(), (unsigned)otaSpace(),
+        synced ? "true" : "false", clockText, dateText, mdns ? "true" : "false");
+    web.sendHeader("Cache-Control", "no-store");
+    web.send(200, "application/json", body);
+}
+
+void routes() {
+    web.collectHeaders("Origin", "X-VFDash", "X-VFDash-Size", "X-VFDash-Feed");
+    web.on("/", HTTP_GET, [] {
+        web.sendHeader("Cache-Control", "no-store");
+        web.sendHeader("X-Frame-Options", "DENY");
+        web.send_P(200, "text/html; charset=utf-8", page, sizeof(page) - 1);
+    });
+    web.on("/api/status", HTTP_GET, statusResponse);
+    web.on("/api/logs", HTTP_GET, [] {
+        web.sendHeader("Cache-Control", "no-store");
+        web.send(200, "text/plain", recentLogs());
+    });
+    web.on("/api/wifi", HTTP_POST, saveNetwork);
+    web.on("/api/restart", HTTP_POST, [] {
+        if (!lanRequest()) return web.send(403,"text/plain","Use the local VFDash console.");
+        web.send(200,"text/plain","Restarting VFDash.");
+        rebootSoon();
+    });
+    web.on("/api/setup", HTTP_POST, [] {
+        if (!lanRequest()) return web.send(403, "text/plain", "Use the local VFDash console.");
+        web.send(200, "text/plain", "Join the hotspot shown on the VFD to change Wi-Fi.");
+        openPortal = true;
+    });
+    web.on("/api/update", HTTP_POST, [] {
+        if (!lanRequest()) return web.send(403, "text/plain", "Use the local VFDash console.");
+        if (const char *error = finishOTA()) {
+            return web.send(400, "text/plain", error);
+        }
+        web.send(200, "text/plain", "Signature verified. Installing now. Keep power connected.");
+        displayOTA("SIGNATURE VERIFIED", "Installing update", -1, "Auto restart   /   Keep power on");
+        rebootSoon();
+    }, [] {
+        rp2040.wdt_reset();
+        if (lanRequest()) {
+            auto &part = web.upload();
+            size_t size = part.status == UPLOAD_FILE_START ? web.header("X-VFDash-Size").toInt() : 0;
+            receiveOTA(part, size);
+        }
+    });
+    web.onNotFound([] {
+        if (mode == Mode::Portal) {
+            web.sendHeader("Location", "http://192.168.4.1/");
+            web.send(302, "text/plain", "Open Wi-Fi setup");
+        } else web.send(404, "text/plain", "Not found");
+    });
+}
+
+bool setupHeld() {
+    static uint32_t checked, pressed;
+    if (millis() - checked < 100) return false;
+    checked = millis();
+    if (!BOOTSEL) pressed = 0;
+    else if (!pressed) pressed = checked;
+    return pressed && checked - pressed >= 3000;
+}
+}
 
 void setup() {
     Serial.begin(115200);
-    vfd.powerOnInit();
-
-    vfd.setFont(u8g2_font_ncenB14_tr);
-    vfd.clearBuffer();
-    vfd.drawStr(40, 32, "Hello, world!");
-    vfd.sendBuffer();
+    rp2040.wdt_begin(8000);
+    logEvent("Boot  VFDash %s", config::BUILD);
+    displayBegin();
+    snprintf(bootId, sizeof(bootId), "%08lx", (unsigned long)rp2040.hwrand32());
+    logEvent("VFD  GP1287BI 256x50 initialized");
+    checked("[OK] VFD    GP1287BI  256x50");
+    bootStatus("Mounting LittleFS");
+    initOTA();
+    if (!strcmp(otaBootResult(), "verified")) checked("[OK] OTA    Flash CRC32 verified");
+    else if (!strcmp(otaBootResult(), "mismatch")) checked("[!]  OTA    Flash CRC32 mismatch");
+    char storageLine[42];
+    unsigned freeKB = otaSpace() / 1024;
+    if (freeKB) snprintf(storageLine, sizeof(storageLine), "[OK] OTA    %u KiB free", freeKB);
+    else strcpy(storageLine, "[!]  OTA    No staging space");
+    checked(storageLine);
+    bootStatus("Loading Wi-Fi settings");
+    loadNetwork();
+    routes();
+    appsBegin(web, lanRequest);
+    join();
 }
 
-void loop() {}
+void loop() {
+    rp2040.wdt_reset();
+    pollSerial();
+    if (restarting) {
+        if ((int32_t)(millis() - restartAt) >= 0) rp2040.restart();
+        delay(1);
+        return;
+    }
+    if (mode != Mode::Portal && (openPortal || setupHeld())) {
+        if (openPortal) delay(250);
+        startPortal();
+    }
+    switch (mode) {
+    case Mode::Joining:
+        if (WiFi.connected()) online();
+        else if (millis() - modeStart >= 25000) {
+            logEvent("WiFi  Connection timed out");
+            bootStatus("Wi-Fi timeout. Starting setup AP");
+            startPortal();
+        } else joiningStatus();
+        break;
+    case Mode::Online:
+        if (!WiFi.connected()) {
+            logEvent("WiFi  Link lost, reconnecting");
+            checked("[!]  Wi-Fi link lost. Retrying");
+            stopStation();
+            join();
+            break;
+        }
+        if (mdns) MDNS.update();
+        if (!otaMessageVisible() && millis() - lastDraw >= 1000) {
+            lastDraw = millis();
+            refreshClock();
+        }
+        web.handleClient();
+        if (!openPortal && !restarting && !otaMessageVisible()) {
+            bool draw = !showingReady && (synced || millis() - modeStart >= 30000);
+            appsLoop(clockText, dateText, address.c_str(), signalDbm, synced, draw);
+        }
+        break;
+    case Mode::Portal:
+        dns.processNextRequest();
+        web.handleClient();
+        if (network.ssid[0] && millis() - modeStart > 300000 && !WiFi.softAPgetStationNum()) rebootSoon();
+        break;
+    }
+    delay(1);
+}

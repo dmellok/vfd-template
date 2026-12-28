@@ -1,0 +1,41 @@
+alias: VFDash - Spotify Now Playing
+description: Send Spotify playback details to the VFDash Now Playing screen over MQTT.
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: media_player.spotify
+  - trigger: time_pattern
+    seconds: "/30"
+    id: refresh
+  - trigger: mqtt
+    topic: vfdash/availability
+    payload: online
+variables:
+  player: media_player.spotify
+  active: "{{ states(player) in ['playing', 'paused'] and state_attr(player, 'media_title') is not none }}"
+conditions:
+  - condition: template
+    value_template: "{{ active or trigger is not defined or trigger.id | default('') != 'refresh' }}"
+actions:
+  - action: mqtt.publish
+    data:
+      topic: vfdash/in/media
+      retain: false
+      payload: >-
+        {% set title = state_attr(player, 'media_title') %}
+        {% if active and title %}
+          {% set playing = is_state(player, 'playing') %}
+          {% set length = state_attr(player, 'media_duration') | int(0) %}
+          {% set duration = length if 0 < length <= 86400 else 0 %}
+          {% set pos = state_attr(player, 'media_position') | float(0) %}
+          {% set updated = as_timestamp(state_attr(player, 'media_position_updated_at'), 0) %}
+          {% if playing and updated > 0 %}
+            {% set pos = pos + ([0, as_timestamp(now()) - updated] | max) %}
+          {% endif %}
+          {% set artist = state_attr(player, 'media_artist') or state_attr(player, 'media_album_name') %}
+          {{ {'title': title[:63], 'artist': 'SPOTIFY / ' ~ artist[:69] if artist else 'SPOTIFY',
+              'duration': duration, 'position': [duration, [0, pos | int] | max] | min,
+              'playing': playing, 'ttl': 90} | to_json }}
+        {% else %}
+          {{ {'clear': true} | to_json }}
+        {% endif %}

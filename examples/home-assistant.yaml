@@ -1,0 +1,25 @@
+# Optional section for Home Assistant configuration.yaml.
+# If you already have rest: append this resource to its list.
+rest:
+  - resource: http://vfdash.local/api/status
+    scan_interval: 30
+    timeout: 5
+    sensor:
+      - name: VFDash Wi-Fi signal
+        unique_id: vfdash_wifi_rssi
+        device_class: signal_strength
+        unit_of_measurement: dBm
+        value_template: "{{ value_json.rssi }}"
+      - name: VFDash uptime
+        unique_id: vfdash_uptime
+        device_class: duration
+        unit_of_measurement: s
+        value_template: "{{ value_json.uptime }}"
+      - name: VFDash free RAM
+        unique_id: vfdash_free_ram
+        unit_of_measurement: KiB
+        value_template: "{{ (value_json.heap / 1024) | round(1) }}"
+    binary_sensor:
+      - name: VFDash clock synced
+        unique_id: vfdash_ntp
+        value_template: "{{ 'ON' if value_json.synced else 'OFF' }}"

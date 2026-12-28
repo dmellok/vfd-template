@@ -1,0 +1,87 @@
+# Append to automations.yaml. Replace these example entity IDs with your own.
+# Requires Home Assistant's MQTT integration connected to the same broker as VFDash.
+- id: vfdash_publish_screens
+  alias: VFDash display feeds
+  mode: single
+  variables:
+    room: sensor.living_room_temperature
+    door: binary_sensor.front_door
+    player: media_player.living_room
+    solar: sensor.solar_production_w
+    load_w: sensor.house_consumption_w
+    battery: sensor.battery_percent
+    clients: sensor.router_connected_clients
+    wan: binary_sensor.internet_connected
+    speed: sensor.router_download_mbps
+  triggers:
+    - trigger: time_pattern
+      seconds: "/30"
+    - trigger: mqtt
+      topic: vfdash/availability
+      payload: online
+    - trigger: state
+      entity_id: media_player.living_room  # Match player above for faster track changes.
+      attribute: media_title
+  actions:
+    - if: "{{ is_number(states(room)) }}"
+      then:
+        - action: mqtt.publish
+          data:
+            topic: vfdash/in/home
+            payload: >-
+              {% set lights = states.light | selectattr('state','eq','on') | list | count %}
+              {% set contact = {'on':'open', 'off':'closed'}.get(states(door), 'unknown') %}
+              {{ {'title': 'Living room', 'value': states(room) ~ ' C',
+                  'detail': lights ~ ' lights on / Front door ' ~ contact} | to_json }}
+    - if: "{{ is_number(states(clients)) and states(wan) in ['on','off'] }}"
+      then:
+        - action: mqtt.publish
+          data:
+            topic: vfdash/in/network
+            payload: >-
+              {{ {'clients': states(clients) | int, 'online': is_state(wan,'on'),
+                  'traffic': states(speed) ~ ' Mbps' if is_number(states(speed)) else ''} | to_json }}
+    - if: "{{ is_number(states(solar)) and is_number(states(load_w)) and is_number(states(battery)) }}"
+      then:
+        - action: mqtt.publish
+          data:
+            topic: vfdash/in/energy
+            payload: >-
+              {{ {'solar': states(solar) | float, 'load': states(load_w) | float,
+                  'battery': states(battery) | float} | to_json }}
+    - if: "{{ states(player) in ['playing','paused'] and state_attr(player,'media_title') }}"
+      then:
+        - action: mqtt.publish
+          data:
+            topic: vfdash/in/media
+            payload: >-
+              {% set playing = is_state(player,'playing') %}
+              {% set duration = state_attr(player,'media_duration') | int(0) %}
+              {% set position = state_attr(player,'media_position') | int(0) %}
+              {% set updated = as_timestamp(state_attr(player,'media_position_updated_at'), 0) %}
+              {% if playing and updated and duration %}
+                {% set position = position + ([0, as_timestamp(now()) - updated] | max | int) %}
+              {% endif %}
+              {{ {'title': state_attr(player,'media_title') | truncate(78,True),
+                  'artist': (state_attr(player,'media_artist') or 'Living room') | truncate(78,True),
+                  'playing': playing, 'duration': duration, 'position': [position,duration] | min} | to_json }}
+      else:
+        - if: "{{ states(player) in ['off','idle','standby'] }}"
+          then:
+            - action: mqtt.publish
+              data:
+                topic: vfdash/in/media
+                payload: '{"clear":true}'
+
+- id: vfdash_front_door
+  alias: VFDash front door alert
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.front_door
+      from: "off"
+      to: "on"
+  actions:
+    - action: mqtt.publish
+      data:
+        topic: vfdash/in/notify
+        payload: '{"title":"Home Assistant","message":"Front door opened","priority":2,"duration":10}'
